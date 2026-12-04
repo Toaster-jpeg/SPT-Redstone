@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- RedstoneFG.Preloader: BepInEx 5 preloader patcher that loads RedstoneFG.dll before Unity creates its swap chain.
+       Build: preloader/build.sh with GAME_DIR set, or dotnet build -c Release -p:GameDir=<SPT folder>. Licence: GPL-3.0. -->
+  <PropertyGroup>
+    <GameDir Condition="'$(GameDir)' == ''">/game</GameDir>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <AssemblyName>RedstoneFG.Preloader</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <Version>1.2.0</Version>
+    <AssemblyVersion>1.2.0.0</AssemblyVersion>
+    <FileVersion>1.2.0.0</FileVersion>
+    <InformationalVersion>1.2.0</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>SPT-Redstone</Product>
+    <Authors>Toaster-jpeg</Authors>
+    <Copyright>Copyright (C) 2026 Toaster-jpeg. Licence: GPL-3.0.</Copyright>
+    <Description>SPT-Redstone frame generation preloader: loads RedstoneFG.dll before the game creates its swap chain</Description>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="BepInEx"><HintPath>$(GameDir)/BepInEx/core/BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Mono.Cecil"><HintPath>$(GameDir)/BepInEx/core/Mono.Cecil.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

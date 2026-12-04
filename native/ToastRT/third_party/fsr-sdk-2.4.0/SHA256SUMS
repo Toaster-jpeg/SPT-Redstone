@@ -1,0 +1,11 @@
+c9afbc3c4c673723e9e5369a666f0ff54560543b5a93537f8ff453bf1c3bf530  ./Kits/FidelityFX/api/include/dx12/ffx_api_dx12.h
+a4f02dcf86ed5c05f76b3cb83d8b3410f0b8c96f5d6042e48cca30dd25bac7f2  ./Kits/FidelityFX/api/include/dx12/ffx_api_dx12.hpp
+4d9dcf243ef5efbf03340a02f16b51a22053243a22e8a9a0b3ce91c26982b4bf  ./Kits/FidelityFX/api/include/ffx_api.h
+af441486342abfeb189c5672f3216a28446b582ad314ec4e754b81e20bb8a840  ./Kits/FidelityFX/api/include/ffx_api.hpp
+18d1901dbbc881e8131b91c65ad44bb3b4a1de6c31435d5b75236f16727ba80e  ./Kits/FidelityFX/api/include/ffx_api_loader.h
+53f07c113a9ba493f297656e4481b6539aed0afc9f3cc8da682aa477d270c46c  ./Kits/FidelityFX/api/include/ffx_api_types.h
+64deddd5482a302903b06d1a319b83e66d1792f493447204a2356de2d48f3ca5  ./Kits/FidelityFX/denoisers/include/ffx_denoiser.h
+875a1f7a79ce10a0b203a3da34a83b102158775e64b4bdabd129dc9d5a70bc21  ./Kits/FidelityFX/denoisers/include/ffx_denoiser.hpp
+32357259b965d6a8001e9e508ba60eda6034027c5923a7d226ffbaff813c2bfb  ./LICENSE-AMD-FidelityFX.txt
+4ca5182d5c8a855441e0c82673716e4776f9afcfadfdb4225d2fc6113b0f853c  ./signedbin/amd_fidelityfx_denoiser_dx12.dll
+e2191d3c0828be45eb8affd4e3ec0378f2293adc345b772a7170edcf3b021ecb  ./signedbin/amd_fidelityfx_loader_dx12.dll

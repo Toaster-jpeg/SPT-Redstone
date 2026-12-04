@@ -1,0 +1,18 @@
+# RedstoneFG.dll export table. build/build.sh compares the built DLL against this list (one name per line).
+RfgAntiLag2Dx11State
+RfgAntiLagUpdate
+RfgGetAbiVersion
+RfgGetOptions
+RfgGetRenderEventFunc
+RfgGetSharedInputs
+RfgGetStats
+RfgInstall
+RfgNextLogLine
+RfgRequestReset
+RfgSetEnabled
+RfgSetOptions
+RfgSetProxyEnabled
+RfgSubmitFrame
+RfgTestPopPresentStamps
+RfgTestReadCapture
+RfgTestRequestCapture

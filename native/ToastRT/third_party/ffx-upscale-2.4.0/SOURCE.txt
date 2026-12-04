@@ -1,0 +1,7 @@
+ffx_upscale.h / ffx_upscale.hpp: AMD FidelityFX SDK v2.4.0, Kits/FidelityFX/upscalers/include/, commit
+7539ae8b6568ad29ed78a753404351daf3b5cca7 (the same pinned tag as ../fsr-sdk-2.4.0), fetched from
+raw.githubusercontent.com on 2026-12-01. SHA256SUMS = the files as downloaded. One local edit:
+ffx_upscale.h's two includes "../../api/include/ffx_api.h" / "ffx_api_types.h" were shortened to "ffx_api.h" /
+"ffx_api_types.h" (the api include folder is on the include path). MIT licence (see the SDK's LICENSE-AMD-FidelityFX.txt).
+SHA256SUMS.local = ffx_upscale.h after that edit (build/build.sh checks ffx_upscale.hpp against SHA256SUMS and the edited
+ffx_upscale.h against SHA256SUMS.local).

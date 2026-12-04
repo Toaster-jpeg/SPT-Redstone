@@ -1,0 +1,8 @@
+amd_fidelityfx_upscaler_dx12.dll: AMD FidelityFX SDK v2.4.0, Kits/FidelityFX/signedbin/amd_fidelityfx_upscaler_dx12.dll at tag v2.4.0
+= commit 7539ae8b6568ad29ed78a753404351daf3b5cca7 (the same pinned commit as ../fsr-sdk-2.4.0), from
+https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/7539ae8b6568ad29ed78a753404351daf3b5cca7/Kits/FidelityFX/signedbin/amd_fidelityfx_upscaler_dx12.dll
+(re-fetched 2026-12-01 into a new empty folder: byte-identical). Git blob 6d01d9f52c412fc336350f04e948eb1bee196a38
+(recomputed from this file: match). FSR 4 upscaler 4.1.2.4555, 57 664 272 bytes,
+sha256 aad4fccccb29084a655f9a4f9f613bd22c8c03fb4a0f8840148cc6543b4ccace.
+Licence: MIT (LICENSE-AMD-FidelityFX.txt line 657 lists Kits\FidelityFX\signedbin\amd_fidelityfx_upscaler_dx12.dll); the
+licence file ships next to it in rt/. build/build.sh copies it into <out>/rt/ (the ffx loader takes providers from its own folder).

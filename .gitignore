@@ -1,0 +1,17 @@
+# build output
+/dist/
+out/
+*.work/
+bin/
+obj/
+*.user
+.vs/
+
+# AMD runtime DLLs: downloaded by tools/fetch-third-party.sh, checked by sha256
+native/ToastRT/third_party/fsr-sdk-2.4.0/signedbin/*.dll
+native/RedstoneFG/third_party/fsr-sdk-2.4.0-fg/Kits/FidelityFX/signedbin/*.dll
+package/fsr-runtime/fsr-sdk-2.4.0/
+
+# never commit game files
+EscapeFromTarkov_Data/
+*.exe

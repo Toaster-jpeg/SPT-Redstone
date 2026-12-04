@@ -1,0 +1,9 @@
+x64/D3D12Core.dll: Microsoft DirectX 12 Agility SDK 1.616.0, from the nuget.org package Microsoft.Direct3D.D3D12 1.616.0
+(https://www.nuget.org/api/v2/package/Microsoft.Direct3D.D3D12/1.616.0, nupkg sha256
+2c7b31f0e41192673ace986506c65b7cc7520610cfe5f30216152905e67ff5ba), member build/native/bin/x64/D3D12Core.dll.
+PE file version 1.616.0.0, sha256 83820d5eed8a35ad4ba1169d6b66545d3638225fc3f640702432360a38143bc5.
+Re-fetched 2026-12-01 into a new empty folder: byte-identical.
+LICENSE-Agility-SDK.txt: the package's LICENSE.txt (sha256 5239850894610071566f7ecee0b751fde43c862032d92b99d7d0f596b3433ebd);
+D3D12Core.dll is in its distributable code.
+build/build.sh copies x64/D3D12Core.dll and the licence into <out>/rt/D3D12/. The one Agility folder of the product is
+rt\D3D12\ (ToastRT, its FSR path and RedstoneFG's preloader).
