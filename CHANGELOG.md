@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.5.3 - 2026-12-05
+
+For SPT 4.1.6 (Escape from Tarkov 0.16.9.5) on every AMD Radeon RX 9000 series card (RDNA 4): RX 9060 XT 8 GB and 16 GB, RX 9060, RX 9070 GRE, RX 9070, RX 9070 XT, and the Radeon AI PRO R9700.
+
+**Updating from 1.5.2:** close the game and extract the new zip into your SPT folder, overwriting the old files. Your settings file is kept.
+
+### Changes
+
+- **Every Radeon RX 9000 card is supported:** the 8 GB RX 9060 XT, the RX 9060 and the 12 GB RX 9070 GRE now get FSR 4, ray tracing, frame generation and Anti-Lag 2. Before, SPT-Redstone needed 16 GB of video memory. On any other card the mod switches itself off, as before.
+- **New defaults for a new install:**
+  - Ray tracing starts at **Medium** on 12 GB and 16 GB cards and at **Low** on 8 GB cards.
+  - **Frame generation** and **AMD Anti-Lag 2** are on. Before, both were off.
+  - **FSR 4 renders at Quality in raids** on every card. Before, raids followed the Graphics menu's mode.
+  - On the first start, the mod picks **AMD FSR 4 Quality** in Settings > Graphics, but only if no upscaler is picked there yet.
+  - An existing settings file is not changed. Your saved preset, frame generation, Anti-Lag 2 and FSR 4 mode stay as they are.
+- **12 GB and 8 GB cards:** you can pick any preset or setting. Above the card's starting preset (Medium on 12 GB, Low on 8 GB), a notice warns that it can run out of video memory and cause stutter or crashes, at your own risk. 16 GB cards never get this notice.
+- **Video memory check:** on a card under 16 GB, ray tracing stays off for any raid where too little video memory is free, so the game is never pushed into slow shared memory. A notice says so, and your settings are not changed.
+- The test setting "Allow on cards under 16 GB (testing)" is no longer needed and is hidden.
+
+### Fixes for rain and overcast weather
+
+- **Shade no longer grows and shrinks as you move:** the game's own SSAO only sees what is on screen. That made the dark areas under vehicles and in corners grow and shrink with distance. It is now switched off while ray-traced corner shading is on. Your SSAO setting comes back when ray tracing is off. New setting "Replace game SSAO", on by default. "AO strength" now takes effect with it too.
+- **Calmer picture after camera moves:** the denoiser now gets an average of every traced ray instead of a fixed pattern that kept about half of them at Medium. Wet-ground reflections and dark areas settle much faster and no longer shimmer while you turn.
+- **More rays when overcast:** with no direct sun, the sun's ray tracing costs almost nothing. That time now goes to more corner-shading and reflection rays, and at Medium also bounce-light rays. New setting "Overcast: more rays", on by default. Not at the Low preset.
+- **Less dark in rain and overcast:** the Balanced and Realistic looks now ease toward the game's own look on overcast days, as they already did in fog. Clear and partly cloudy days are not affected. New setting "Lighting look: when overcast, ease toward the Game look", 1 by default.
+
 ## 1.5.2 - 2026-12-05
 
 For SPT 4.1.6 (Escape from Tarkov 0.16.9.5) on AMD Radeon RX 9060 XT 16 GB, RX 9070 and RX 9070 XT.

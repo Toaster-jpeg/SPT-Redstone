@@ -26,9 +26,9 @@ namespace Redstone
     [BepInDependency(Prereq.OldToastGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "spt.redstone", Name = "SPT-Redstone", Version = "1.5.2";
+        public const string Guid = "spt.redstone", Name = "SPT-Redstone", Version = "1.5.3";
         /// The version as shown to players (overlay header, log banner, capture.json).
-        public const string DisplayVersion = Version;   // 1.5.2 = 1.5.1 + SUNSHADE + BUSHSUN + batch 19 (shadow edges off, real sun shading on, scope thermal fix); BepInPlugin keeps the plain version
+        public const string DisplayVersion = Version;   // 1.5.3 = 1.5.2 + GPU2 (every RX 9000 card, per-card baseline) + RAINSTAB; 1.5.2 = 1.5.1 + SUNSHADE + BUSHSUN + batch 19 (shadow edges off, real sun shading on, scope thermal fix); BepInPlugin keeps the plain version
 
         internal static ConfigFile SharedConfig;
         internal static ManualLogSource Log;
@@ -160,14 +160,13 @@ namespace Redstone
         }
 
         // ---------------------------------------------------------------- supported-hardware gate + start-up summary
-        /// <summary>The gate for this session with the two test overrides as they are now: FSR: 3. Advanced > Allow non-AMD graphics cards
-        /// (any card family) and RT: 1. Ray tracing > Allow on cards under 12 GB (video memory). Never throws.</summary>
+        /// <summary>The gate for this session with the test override as it is now: FSR: 3. Advanced > Allow non-AMD graphics cards
+        /// (any card family). Video memory is not a gate since 1.5.3 (the retired "Allow on cards under 12 GB" is not read). Never throws.</summary>
         internal static GpuDecision GpuCheck()
         {
-            bool other = false, low = false;
+            bool other = false;
             try { other = Redstone.Fsr.FsrSettings.AllowNonAmd != null && Redstone.Fsr.FsrSettings.AllowNonAmd.Value; } catch (Exception) { }
-            try { low = ToastRT.RtPresets.AllowUnder12GB != null && ToastRT.RtPresets.AllowUnder12GB.Value; } catch (Exception) { }
-            return GpuGate.Decide(Gpu, other, low);
+            return GpuGate.Decide(Gpu, other);
         }
 
         /// <summary>The module's start word ("active", "idle", "skipped", "FAILED"), or null.</summary>

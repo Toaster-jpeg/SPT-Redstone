@@ -68,7 +68,7 @@ namespace ToastRT
             // Technical notes are kept as comments next to each setting.
             Enable = c.Bind(S1, "Enable", true, D(
                 "Ray-traced lighting: light bounces off walls and floors, corners get soft shading and the sun casts sharper, longer " +
-                "shadows. Needs a supported AMD Radeon RX 9000 card with 16 GB of video memory. Costs about 3.5-6 ms per frame (fewer frames) depending on the " +
+                "shadows. Needs an AMD Radeon RX 9000 series card. Costs about 3.5-6 ms per frame (fewer frames) depending on the " +
                 "Quality preset. Turning it on applies at the next game start; turning it off applies at once. Same as the Graphics menu's Ray tracing row."));
             // GI + AO = indirect light + ambient occlusion in place of the game's flat sky ambient; most of the RT cost.
             Gi = c.Bind(S1, "Indirect light (GI + AO)", true, D("Bounce light and soft corner shading, the main part of ray tracing (and most of its cost). Off = only ray-traced sun shadows remain."));
@@ -207,6 +207,8 @@ namespace ToastRT
             RtFixup.Bind(c);   // "RT: 10. Camera and light" > "Specular anti-aliasing", "Specular anti-aliasing strength", "Reflection horizon fade"; before the presets (a preset row since 1.5)
             RtPresets.Bind(c);
             RtCalibMaps.Bind(c); RtGameMatch.Bind(c);   // per-map calibration and game match
+            RtSsao.Bind(c);   // 1.5.3: "RT: 1. Ray tracing > Replace game SSAO"
+            RtWeatherBoost.Bind(c);   // 1.5.3: "RT: 2. Quality > Overcast: more rays"
             RtHideout.Bind(c);   // "Ray tracing in the hideout", "Rebuild hideout scene"
             WeatherLook.Bind(c); PrismFix.Bind(c); RtAlbedo.Bind(c); RtAmbient.BindLook(c);   // "RT: 10. Camera and light" (Weather, exposure fixes, linear albedo, GI sky)
             CameraLook.Bind(c);   // "RT: 10. Camera and light" camera stage rows

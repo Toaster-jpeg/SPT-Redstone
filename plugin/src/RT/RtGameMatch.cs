@@ -26,6 +26,14 @@
 //   (NoFog, nearly every SPT raid) gives h = 0: constants bit-identical to the look without the ease; Faint fog 0.015 about 0.5;
 //   Fog 0.035 and above 1 (pair model on the fog captures: brightness pinned 1.16 / 1.14, final-display estimate 1.04 / 1.03). Keyed on the weather's fog
 //   (WeatherCurve.Fog, what the bots read), not on TOD GlobalDensity, so it also holds with "Weather: Game".
+// Overcast ease (1.5.3 RAINSTAB): the same ease when the day is overcast. Found in 1.5.3 testing (Customs, cloudiness 0.63,
+//   rain 0.29, fog 0.0013 -> fog ease 0): the picture was too dark in overcast rain. With no direct sun all light is the sky's: the game's
+//   sun light is at intensity 0 from cloudiness 0.4 (TOD Fogginess 1; with "Weather: Follow weather" the sun shines between
+//   clouds up to 0.3, WeatherLook.SunFogginess), so the look's deep shade (Realistic darkest 0.10) has no sunlit contrast to
+//   sit against and the whole picture goes dark. Weight o = smoothstep(CloudFullSun 0.3, CloudNoSun 0.4, WeatherCurve.Cloudiness)
+//   x a day ramp on the sun's height (sin elevation -0.10 .. +0.05: the look at night, N1, is not touched; no jump at dusk),
+//   x "Lighting look: when overcast, ease toward the Game look" (default 1). The ease weight is max(fog, overcast).
+//   Clear and partly cloudy days (cloudiness <= 0.3) give o = 0: constants bit-identical to 1.5.2.
 using BepInEx.Configuration;
 using EFT.Weather;
 using UnityEngine;
@@ -52,7 +60,12 @@ namespace ToastRT
         internal static ConfigEntry<RtLightingLook> Look;
         internal static ConfigEntry<bool> ReadabilityFloor;
         internal static ConfigEntry<float> OvDarkest, OvBrightest, OvTint, OvLinear;
-        internal static ConfigEntry<float> FogEase;
+        internal static ConfigEntry<float> FogEase, OvercastEase;
+        /// The cloudiness (WeatherCurve.Cloudiness) at which the overcast ease starts and is full: the sun's own light between
+        /// the clouds goes from full to none over this range (WeatherLook.CloudFullSun / CloudNoSun; the game's TOD Fogginess is 1 from 0.4).
+        internal const float OvercastClear = 0.3f, OvercastFull = 0.4f;
+        /// sin(sun elevation) over which the overcast ease fades in at dawn and out at dusk (night keeps the look's own shade).
+        internal const float OvercastNightY = -0.10f, OvercastDayY = 0.05f;
         /// The weather fog (WeatherCurve.Fog) at which the fog ease starts (the game's NoFog) and is full (the
         /// density of the 150 m fog visibility cap, WeatherLook.DensityCap(); between Faint 0.015 and Fog 0.035).
         internal const float HazeFogClear = 0.004f, HazeFogFull = 0.026f;
@@ -126,6 +139,12 @@ namespace ToastRT
                 "the game's own look as the fog thickens (fully in real fog, about half in faint fog; clear weather is not affected), " +
                 "0 = the look's own shade in fog too (can be much darker than the game). Leave at 1.",
                 new AcceptableValueRange<float>(0f, 1f), new Redstone.ConfigurationManagerAttributes { Order = 294, IsAdvanced = true }));
+            OvercastEase = c.Bind(SLook, "Lighting look: when overcast, ease toward the Game look", 1f, new ConfigDescription(
+                // RAINSTAB: OvercastWeight(cloudiness, sun height) x this; max with the fog ease
+                "Balanced / Realistic: on an overcast day (no direct sun, also in rain) all light comes from the sky, so shade is not as " +
+                "deep. 1 = the look eases toward the game's own look as the clouds close (clear and partly cloudy days and nights are " +
+                "not affected), 0 = the look's own shade when overcast too (can be much darker than the game). Leave at 1.",
+                new AcceptableValueRange<float>(0f, 1f), new Redstone.ConfigurationManagerAttributes { Order = 293, IsAdvanced = true }));
         }
 
         // ---- the fog ease ------------------------------------------------------------------------------------------------------
@@ -148,22 +167,43 @@ namespace ToastRT
             return new Band(lo, Mathf.Max(hi, lo), b.Tint + (gameTint - b.Tint) * h, b.Linear * (1f - h));
         }
 
+        /// Pure (RAINSTAB): the overcast weight: smoothstep(OvercastClear, OvercastFull, cloudiness) x the day ramp on sunY = sin(sun
+        /// elevation) (0 at and below OvercastNightY, 1 from OvercastDayY). NaN -> 0.
+        internal static float OvercastWeight(float cloudiness, float sunY)
+        {
+            if (float.IsNaN(cloudiness) || float.IsInfinity(cloudiness) || float.IsNaN(sunY) || float.IsInfinity(sunY)) return 0f;
+            float t = Mathf.Clamp01((cloudiness - OvercastClear) / (OvercastFull - OvercastClear));
+            float d = Mathf.Clamp01((sunY - OvercastNightY) / (OvercastDayY - OvercastNightY));
+            return t * t * (3f - 2f * t) * (d * d * (3f - 2f * d));
+        }
+
         private static int _fogFrame = -1;
-        private static float _fog, _haze;
-        /// This frame's ease weight: HazeWeight(the weather's fog) x the setting (0 outside a raid / without a weather controller).
+        private static float _fog, _haze, _cloud, _overcast, _overcastW;
+        /// This frame's overcast weight without the setting (RtWeatherBoost uses it too). 0 outside a raid.
+        internal static float OvercastRaw() { HazeNow(); return _overcastW; }
+        /// This frame's ease weight: max(HazeWeight(the weather's fog) x the fog setting, OvercastWeight x the overcast setting)
+        /// (0 outside a raid / without a weather controller).
         internal static float HazeNow()
         {
             int f = Time.frameCount;
             if (f == _fogFrame) return _haze;
-            _fogFrame = f; _fog = 0f;
+            _fogFrame = f; _fog = 0f; _cloud = 0f; _overcastW = 0f;
             try
             {
                 WeatherController wc = WeatherController.Instance;
                 IWeatherCurve c = wc != null ? wc.WeatherCurve : null;
-                if (c != null) _fog = c.Fog;
+                if (c != null)
+                {
+                    _fog = c.Fog;
+                    _cloud = c.Cloudiness;
+                    float sunY = TOD_Sky.Instantiated && TOD_Sky.Instance != null ? TOD_Sky.Instance.SunDirection.y : -1f;
+                    _overcastW = OvercastWeight(_cloud, sunY);
+                }
             }
-            catch (System.Exception) { _fog = 0f; }
-            _haze = HazeWeight(_fog) * Mathf.Clamp01(RtFrame.F(FogEase, 1f));
+            catch (System.Exception) { _fog = 0f; _overcastW = 0f; }
+            float fog = HazeWeight(_fog) * Mathf.Clamp01(RtFrame.F(FogEase, 1f));
+            _overcast = _overcastW * Mathf.Clamp01(RtFrame.F(OvercastEase, 1f));
+            _haze = Mathf.Max(fog, _overcast);
             return _haze;
         }
         // ---- end fog ease
@@ -300,7 +340,8 @@ namespace ToastRT
                 RtModule.Log("[look] Lighting look sent: Game (the 1.4 game-match band)" + (why != null ? "; '" + Chosen + "' not sent: " + why : ""));
                 return;
             }
-            RtModule.Log("[look] Lighting look sent: " + sent + (haze > 0f ? " (fog " + _fog.ToString("0.####") + ": eased " + (haze * 100f).ToString("0")
+            RtModule.Log("[look] Lighting look sent: " + sent + (haze > 0f ? " (fog " + _fog.ToString("0.####") + ", cloudiness " + _cloud.ToString("0.##")
+                         + (_overcast >= haze && _overcast > 0f ? " overcast" : " fog") + ": eased " + (haze * 100f).ToString("0")
                          + " % toward the Game band)" : "")
                          + ": surroundings darkest " + b.Lo.ToString("0.00") + ", brightest " + b.Hi.ToString("0.00")
                          + ", tint " + b.Tint.ToString("0.00") + ", linear sum " + b.Linear.ToString("0.00") + "; characters keep the Game band ("

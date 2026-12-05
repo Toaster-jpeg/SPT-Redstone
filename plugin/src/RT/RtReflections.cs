@@ -142,7 +142,7 @@ namespace ToastRT
                 _p.refl = new Vector4(Mathf.Clamp(RtFrame.F(Strength, 1f), 0f, 2f), CutoffNow, FadeWidthNow(rain),
                                       RtFrame.F(RayLength, 200f));
                 _p.game = new Vector4(gameI, userSsr ? 1f : gameI, Shader.GetGlobalFloat(IdBottom), RtFrame.F(RtConfig.GiMaxDistance, 300f));
-                _p.knobs = new RtUInt4 { x = (uint)RaysNow, y = RainWord(RtHost.NativeRain, rain), z = so ? Bits(Mathf.Clamp01(RtFrame.F(SpecOccStrength, 1f))) : 0u, w = Bits(SpecOccOpenRatio) };
+                _p.knobs = new RtUInt4 { x = (uint)RtWeatherBoost.Refl(RaysNow) /* 1.5.3: Overcast: more rays */, y = RainWord(RtHost.NativeRain, rain), z = so ? Bits(Mathf.Clamp01(RtFrame.F(SpecOccStrength, 1f))) : 0u, w = Bits(SpecOccOpenRatio) };
                 int rc = RtNative.RtSubmitReflection(slot, ref _p);
                 _lastGameI = gameI; _lastOurI = _p.game.y; _lastUserSsr = userSsr; _lastFade = _p.refl.z; _lastWord = _p.knobs.y;
                 if (!_okLogged) { _okLogged = true; RtModule.Log("[refl] first record: cube " + _cube.width + "^2 " + _cube.format + ", game intensity " + gameI.ToString("0.###") + ", player SSR " + (userSsr ? "on" : "off") + ", bottom shade " + _p.game.z.ToString("0.###") + ", ray-traced reflections " + (rays ? "on" : "off") + ", specular occlusion " + (so ? RtFrame.F(SpecOccStrength, 1f).ToString("0.##") : "off") + ", rc " + rc); LogGameCurve(amb, userSsr); }

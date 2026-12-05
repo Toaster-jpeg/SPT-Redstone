@@ -393,8 +393,8 @@ namespace ToastRT
             };
             g.knobs = new RtUInt4
             {
-                x = (uint)Mathf.Clamp(RtFrame.I(RtConfig.GiRays, 1), 1, 4),
-                y = (uint)Mathf.Clamp(RtFrame.I(RtConfig.AoRays, 0), 0, 8),
+                x = (uint)Mathf.Clamp(RtWeatherBoost.Gi(RtFrame.I(RtConfig.GiRays, 1)), 1, 4),   // 1.5.3: Overcast: more rays
+                y = (uint)Mathf.Clamp(RtWeatherBoost.Ao(RtFrame.I(RtConfig.AoRays, 0)), 0, 8),
                 z = RtSunLook.Word(cam),   // RT_SUNAPPLY_* + the select model
                 // ToastRT.h RT_GI_BOUNCES_SHIFT. Underground maps (The Lab) always use one bounce: the game-match bound is off
                 // there (RtCalibMaps) and the look was calibrated with one bounce; an extra bounce adds roughly 35-45 % more lamp

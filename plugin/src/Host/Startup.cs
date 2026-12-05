@@ -165,6 +165,7 @@ namespace Redstone
             if (!FG.FgModule.Active)
             {
                 if (!want) { s.Fg = "off"; return; }
+                if (FG.FgConfig.NewThisSession) { s.Fg = "off"; return; }   // a new settings file: the preloader had no setting yet, on from the next start
                 s.Fg = "problem";
                 string dll = Path.Combine(Path.Combine(Plugin.PluginDir ?? "", "fg"), "RedstoneFG.dll");
                 s.FgProblem = !File.Exists(dll) ? StartupText.FgDllMissing : !PreloaderInstalled() ? StartupText.FgPreloaderMissing : StartupText.FgNotLoaded;

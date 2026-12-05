@@ -4,7 +4,7 @@ SPT-Redstone is a BepInEx client mod for SPT (Single Player Tarkov). It adds thr
 
 - **Ray-traced lighting**, cleaned up by AMD FSR Ray Regeneration.
 - **AMD FSR 4 upscaling** in place of the game's FSR 3.
-- **AMD FSR frame generation**, plus optional **AMD Anti-Lag 2**.
+- **AMD FSR frame generation** and **AMD Anti-Lag 2** (both on by default).
 
 Everything runs on your own PC and only changes your own picture. It does not change gameplay, the server or other players.
 
@@ -53,12 +53,12 @@ Everything runs on your own PC and only changes your own picture. It does not ch
 
 | | |
 |---|---|
-| Graphics card | AMD Radeon RX 9060 XT 16 GB, RX 9070 or RX 9070 XT. Other cards are not supported: on any other card the mod switches itself off and the game runs as normal. |
+| Graphics card | AMD Radeon RX 9000 series (RDNA 4): RX 9060 XT 8/16 GB, RX 9060, RX 9070 GRE, RX 9070, RX 9070 XT (and the Radeon AI PRO R9700); 8 GB cards use lighter defaults (see below). Other cards are not supported: on any other card the mod switches itself off and the game runs as normal. |
 | Driver | AMD Software: Adrenalin Edition 25.12.1 or newer |
 | Operating system | Windows 11 |
 | Game | SPT 4.1.6 (Escape from Tarkov 0.16.9.5), running on DirectX 11 (the game's default) |
 | Runtime | Microsoft Visual C++ 2015-2022 Redistributable (x64) |
-| Video memory | Ray tracing needs about 1 GB of free video memory in a raid. |
+| Video memory | Ray tracing needs about 1 GB of free video memory in a raid at Medium. A new install starts ray tracing at Medium on 12 GB and 16 GB cards and at Low on 8 GB cards (RX 9060 XT 8 GB, RX 9060). You can pick any preset; on a 12 GB or 8 GB card, a preset above its starting one shows a notice that it can run out of video memory and cause stutter or crashes (at your own risk). |
 
 Fika 2.4.6 works. SPT-Redstone is a client mod: install it on each player's PC. The SPT server needs nothing. Do not install it on a Fika headless client.
 
@@ -79,8 +79,8 @@ BepInEx/plugins/SPT-Redstone/fg/
 BepInEx/patchers/RedstoneFG.Preloader.dll
 ```
 
-4. Start the game. In **Settings > Graphics**, pick an **AMD FSR 4** mode (for example Quality).
-5. Ray tracing is **on** after a new install, at the Medium preset. Frame generation is **off**. To turn it on, press **F12**, open **SPT-Redstone** and switch on **Frame generation** (group "3. Frame generation and Anti-Lag"). Then restart the game.
+4. Start the game. On a new install, the first start picks **AMD FSR 4** Quality in **Settings > Graphics** if no upscaler is picked there yet. Otherwise pick an AMD FSR 4 mode there yourself.
+5. After a new install, ray tracing is on at Medium (Low on 8 GB cards), and frame generation and Anti-Lag 2 are on. In raids FSR 4 renders at Quality. You can change all of this in the Graphics menu or with **F12** > **SPT-Redstone**. An existing settings file keeps your own choices.
 
 The Graphics menu has the "Lighting", "Ray tracing" and "Frame generation" rows, and you can change them there.
 
@@ -122,8 +122,8 @@ The Quality preset sets how much detail ray tracing traces. It is the same as th
 
 | Preset | What changes | Rough cost |
 |---|---|---|
-| Low | Half the bounce rays, 1 bounce, shorter rays, 16 lamps, no leaves or characters in the rays, no light shadows, light shafts, Labs panel shadows, sun shafts, glowing-surface light or tracers; sun and surface detail off, no specular anti-aliasing, no FSR 4 in scopes or character motion; only sun shadows in scopes | about 4-5 ms (estimate) |
-| Medium (default) | 2 bounces, 32 lamps, leaves and nearby characters in the rays, real shapes for the 4 nearest characters, shadows for 4 lights at a time, light shafts for 4 lamps, sun shafts (Medium), light from 4 glowing surfaces, tracers, sun and surface detail (Half), full ray tracing in scopes | about 6-7.5 ms |
+| Low (default on 8 GB cards) | Half the bounce rays, 1 bounce, shorter rays, 16 lamps, no leaves or characters in the rays, no light shadows, light shafts, Labs panel shadows, sun shafts, glowing-surface light or tracers; sun and surface detail off, no specular anti-aliasing, no FSR 4 in scopes or character motion; only sun shadows in scopes | about 4-5 ms (estimate) |
+| Medium (default on 12 and 16 GB cards) | 2 bounces, 32 lamps, leaves and nearby characters in the rays, real shapes for the 4 nearest characters, shadows for 4 lights at a time, light shafts for 4 lamps, sun shafts (Medium), light from 4 glowing surfaces, tracers, sun and surface detail (Half), full ray tracing in scopes | about 6-7.5 ms |
 | High | Full-rate bounce rays, extra corner-shading rays, 64 lamps, more characters (8 with real shapes), more reflective surfaces, shadows from all lamps, light shafts for 8 lamps, sharper sun shafts, 8 glowing surfaces, 2 bounces in scopes | about 9-11 ms (estimate) |
 | Max | 2 bounce rays and 2 corner-shading rays per pixel, longer rays, 128 lamps, 12 characters with real shapes, light shafts for 16 lamps, 16 glowing surfaces, full scene detail | about 12-15 ms (estimate) |
 
@@ -172,7 +172,7 @@ You can change all keys in F12. The FSR compare key is under "Show advanced".
 - **The Lab** costs more than other maps: the ceiling panel shadows take about 0.8 ms. Switch off "Ceiling panel shadows (Labs)" in F12 if you need the frames.
 - **Hideout.** After a customization change, the hideout shows the game's own lighting for about 2 seconds while the ray-traced scene is read again. If another mod adds objects to the hideout, use "Rebuild hideout scene" in F12 (Show advanced).
 - **Frame generation in scopes.** Generated frames can smear in magnified scopes. Switch on "Frame generation off in scopes" in F12 if that bothers you.
-- **Video memory.** If a map needs more video memory than the preset plans for, a notice tells you. If the game stutters, pick a lower Lighting preset or lower Texture quality.
+- **Video memory.** If a map needs more video memory than the preset plans for, a notice tells you. If the game stutters, pick a lower Lighting preset or lower Texture quality. On a card under 16 GB, ray tracing stays off for a raid where too little video memory is free (a notice says so); your settings are not changed.
 - **Debug view.** Left Ctrl + F7 steps through ray-tracing debug views (single layers in false colour). If you see one by accident, press Left Ctrl + F7 until the normal picture returns, or set "Debug view" to 0 in F12 (Show advanced).
 
 On-screen notices explain why a part of the mod is off or paused. The full detail is in `BepInEx/LogOutput.log`. Include that file in bug reports.

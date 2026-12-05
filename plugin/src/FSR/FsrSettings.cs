@@ -43,6 +43,60 @@ namespace Redstone.Fsr
         /// At Native AA an untouched Sharpness means no sharpening (measured best there: +1.16 dB, 17 % less shimmer);
         /// a value the player chose is used as it is (FsrRules.EffectiveSharpness).
         internal const float FullResolutionSharpnessDefault = 0f;
+
+        /// "Mode in raid" for a new settings file (1.5.3 owner decision): Quality on every card. A saved value is never changed.
+        /// Quality applies only while an AMD FSR 4 mode is picked in the Graphics menu (a new install picks it once: FirstStartPick).
+        internal static EModeChoice ModeInRaidDefault()
+        {
+            int mb = 0;
+            try { Redstone.GpuInfo g = Redstone.Plugin.Gpu; if (g != null) mb = g.VramMB; } catch (Exception) { }
+            return ModeInRaidFor(mb);
+        }
+
+        internal static EModeChoice ModeInRaidFor(int vramMB) => EModeChoice.Quality;   // owner 1.5.3: FSR 4 Quality on every card (vramMB kept for the tests)
+
+        /// 1.5.3 (owner): a new install picks AMD FSR 4 Quality once in Settings > Graphics when the game's upscaler row is Off and DLSS
+        /// is not in use (FirstStartPick, from Plugin.Update once the game's settings exist). An existing settings file never changes
+        /// the player's Graphics menu.
+        internal static bool NewSettingsFile;
+        private static bool _firstPickDone;
+
+        internal static void FirstStartPick()
+        {
+            if (_firstPickDone) return;
+            if (!NewSettingsFile) { _firstPickDone = true; return; }
+            if (!Comfort.Common.Singleton<EFT.Settings.SettingsManager>.Instantiated) return;
+            _firstPickDone = true;
+            try
+            {
+                var gs = Comfort.Common.Singleton<EFT.Settings.SettingsManager>.Instance.Graphics;
+                var g = gs.Settings;
+                if (g.FSR3Mode.Value != EFT.Settings.Graphics.EFSR3Mode.Off || g.DLSSEnabled) { Plugin.Log.LogInfo("[fsr] new install: the Graphics menu already has an upscaler (" + g.FSR3Mode.Value + (g.DLSSEnabled ? ", DLSS" : "") + "): left as it is"); return; }
+                g.FSR3Mode.Value = EFT.Settings.Graphics.EFSR3Mode.Quality;
+                var _ = gs.Save();
+                Plugin.Log.LogInfo("[fsr] new install: AMD FSR 4 Quality picked in Settings > Graphics (once)");
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[fsr] new install: could not pick AMD FSR 4 Quality in the Graphics menu: " + e.Message); }
+        }
+
+        private static bool KeyInFile(ConfigFile c, string section, string key)
+        {
+            try
+            {
+                string path = c.ConfigFilePath;
+                if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path)) return false;
+                bool inSection = false;
+                foreach (string raw in System.IO.File.ReadAllLines(path))
+                {
+                    string l = raw.Trim();
+                    if (l.StartsWith("[", StringComparison.Ordinal)) { inSection = l == "[" + section + "]"; continue; }
+                    if (inSection && l.StartsWith(key, StringComparison.Ordinal) && l.Substring(key.Length).TrimStart().StartsWith("=", StringComparison.Ordinal)) return true;
+                }
+            }
+            catch (Exception) { return true; }   // unreadable: never treated as a new install (the Graphics menu is not touched)
+            return false;
+        }
+
         /// Infinite depth: off = FSR gets the camera's real far plane, as the game's own FSR 3 does.
         internal const bool InfiniteDepthDefault = false;
 
@@ -150,10 +204,12 @@ namespace Redstone.Fsr
             MatchMipBias = config.Bind(MainSection, "Match game texture sharpening for upscaling", true,
                 Main("Keeps textures as sharp as with the game's own FSR 3. Off = textures look a little blurrier. Leave on.", 12));
 
-            ModeInRaid = config.Bind(MainSection, "Mode in raid", EModeChoice.FollowGraphicsMenu,
+            NewSettingsFile = !KeyInFile(config, MainSection, "Mode in raid");   // 1.5.3: a new install (before the Bind writes it)
+            ModeInRaid = config.Bind(MainSection, "Mode in raid", ModeInRaidDefault(),
                 Main("FSR 4 quality mode in raids. FollowGraphicsMenu = what you picked in Settings > Graphics (AMD FSR 4 row). " +
                      "Quality = best picture, Balanced / Performance / UltraPerformance = more frames, softer picture, FullResolution = full " +
-                     "resolution. Only used while an AMD FSR 4 mode is picked in the Graphics menu. A change causes one short hitch.", 9));
+                     "resolution. Only used while an AMD FSR 4 mode is picked in the Graphics menu (a new install picks it once). Default: Quality. " +
+                     "A change causes one short hitch.", 9));
             ModeOutOfRaid = config.Bind(MainSection, "Mode in hideout and menus", EModeChoice.FollowGraphicsMenu,
                 Main("FSR 4 quality mode in the hideout and the menus (works like 'Quality mode in raid').", 8));
             CompareKey = config.Bind(DisplaySection, "Compare key", new KeyboardShortcut(KeyCode.F5, KeyCode.LeftControl),

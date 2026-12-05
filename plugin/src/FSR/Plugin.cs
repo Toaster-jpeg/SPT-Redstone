@@ -80,7 +80,7 @@ namespace Redstone.Fsr
             string idle = null;
             try
             {
-                // the supported-hardware gate (Radeon RX 9000 with 16 GB; src/Host/Gpu.cs), after FsrSettings.Bind (its override setting is bound there)
+                // the supported-hardware gate (Radeon RX 9000 series, RDNA 4; src/Host/Gpu.cs), after FsrSettings.Bind (its override setting is bound there)
                 idle = Redstone.Prereq.FsrIdle(Redstone.Plugin.GpuCheck(), FsrSettings.MenuTestRelabel.Value);
             }
             catch (Exception e) { idle = "graphics card check failed (" + e.Message + ")"; }
@@ -254,6 +254,7 @@ namespace Redstone.Fsr
             }
             FsrFrame.IdleCheck();
             if (!Redstone.Conflicts.Ran && Time.frameCount < ConflictWaitFrames) { Status.Update(); return; }   // the first-frame conflict check first
+            if (Availability.Fsr4MayRun) FsrSettings.FirstStartPick();   // 1.5.3: a new install picks AMD FSR 4 Quality once
             if (Availability.Fsr4MayRun) FsrBackend.Tick();   // native start (once), stats, the native log in FSR-only sessions
             else RtHost.DrainIfIdle();
             Prewarm.Poll();

@@ -29,7 +29,6 @@ namespace ToastRT
         internal static ConfigEntry<bool> Enabled;
         private static AccessTools.FieldRef<EFT.FlareCartridge, GameObject> _effectRef;
         private static bool _ok;
-        private static readonly Dictionary<int, Light> _byCartridge = new Dictionary<int, Light>();
         private static readonly Dictionary<int, UnityEngine.Object> _owners = new Dictionary<int, UnityEngine.Object>();
         private static readonly Dictionary<int, float> _started = new Dictionary<int, float>();
         internal static readonly FlareTracker<Light> Track = new FlareTracker<Light>(

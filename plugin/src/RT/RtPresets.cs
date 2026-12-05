@@ -2,9 +2,10 @@
 //   - A pick writes that preset's values once; they stay ordinary settings. Changing one of them (F12, a remote tool, the cfg
 //     file) makes the preset Custom; the preset's own writes are not counted (_writing). Custom writes nothing.
 //   - Start-up: no "Quality preset" saved yet -> the preset whose values all match is shown; values nobody chose (every row at
-//     its legacy default: a new config, or a config from before the presets existed) -> Medium is applied; anything else ->
+//     its legacy default: a new config, or a config from before the presets existed) -> the card's baseline is applied (Medium on
+//     12 and 16 GB, Low on 8 GB, see below); anything else ->
 //     Custom (nothing written). A saved Low..Max that no longer matches -> Custom, except a saved "Medium" over untouched
-//     legacy defaults -> Medium applied.
+//     legacy defaults -> Medium applied (kept at Medium on every card: the player had Medium saved; never moved up or down).
 //   - A pick during a raid writes the live settings at once and parks the ones that re-create the denoiser contexts
 //     (Checkerboard GI: a Ray Regeneration context created during a raid can land in shared memory and cost tens of ms per
 //     frame); they are written when the raid's world is gone (Tick). The scene settings (terrain step, min object size,
@@ -24,8 +25,19 @@
 // Reflection quality and the denoiser resolution follow the preset by themselves ("Follow preset"), so they are not rows.
 // Updates: a row added later is Fresh (a saved preset gets its value while the row still holds its default); the second GI
 // bounce stays on from Medium up.
-// Also bound here: the scene LOD1 threshold, the scene budget, AO strength with the game's SSAO, and the opt-in for cards with
-// less video memory. (Visible / advanced flags are set in Redstone.F12Menu.)
+// Also bound here: the scene LOD1 threshold, the scene budget, AO strength with the game's SSAO, and the retired opt-in for cards
+// with less video memory (1.5.3: bound, never read). (Visible / advanced flags are set in Redstone.F12Menu.)
+// Per-card baseline (1.5.3, owner decision; replaces GPU2's single "under 16 GB -> Low" rule): the preset values are the same on
+// every card; the card's video memory picks the preset a NEW settings file starts at (Redstone.GpuGate.VramBaseline): 11,000 MB
+// and more = Medium (12 and 16 GB cards; a 12 GB card reports about 12,270 MB), 0 = not reported = Medium, less = Low (8 GB, about 8,180 MB). A saved file is never changed: a saved preset (also a saved Medium at untouched
+// old defaults) stays what it is on every card. A settings file without a saved "Quality preset" whose rows are all at their
+// legacy defaults counts as new (only files from before the presets, 1.2 and older, look like that). Nothing is blocked: on a
+// card under 16 GB, when the settings are above its baseline (8 GB: Medium / High / Max, or Custom with a row above Low's value;
+// 12 GB: High / Max, or Custom with a row above Medium's value: AboveBaseRow) a warning says so at once and at every raid start
+// (WarnSmallCard); a 16 GB card is never warned. Why Low on 8 GB: ray tracing adds about 1 GB of video memory on top of the game at Medium (Customs, 2293x960: scene
+// about 320-440 MB, Ray Regeneration about 290-370 MB, frame textures about 180-320 MB; scope view about 180 MB more); Low keeps
+// the scene smaller (simpler models above 10,000 triangles, objects under 1 m left out, scene budget 500 MB) and scopes at sun
+// shadows only. The raid-start free-memory check (RtScene.Budget.cs) is the safety net.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -41,10 +53,9 @@ namespace ToastRT
         internal const string PresetKey = "Quality preset";
         // PRESET_COSTS (ray-tracing GPU per frame, RX 9070 XT, 2293x960 render size, 1.5.0; see the comment in Bind)
         internal const string PresetText =
-            "Ray-tracing detail and its cost per frame on an RX 9070 XT (FSR 4 Quality, 1440p ultrawide): Low about 4-5 ms (one " +
-            "bounce, no leaves or lamp shadows), Medium 6-7.5 ms (default), High 9-11 ms (full-rate bounce light, more lamps and " +
-            "shadows), Max 12-15 ms. Custom = you changed a detail setting. Looks (RT: 10. Camera and light) are never changed by it. Same " +
-            "as the Graphics menu's Lighting row.";
+            "Ray-tracing detail and its cost per frame on an RX 9070 XT (FSR 4 Quality, 3440x1440): Low 4-5 ms, Medium " +
+            "6-7.5 ms, High 9-11 ms, Max 12-15 ms. Custom = you changed a detail setting. Never changes the looks. Same as " +
+            "the Graphics menu's Lighting row. Default: Medium on 12 and 16 GB cards, Low on 8 GB (higher at your own risk on 8 and 12 GB).";
         internal static ConfigEntry<RtPreset> Preset;
         internal static ConfigEntry<int> Lod1Above, SceneBudgetMB;
         internal static ConfigEntry<float> AoStrengthHbao;
@@ -106,7 +117,7 @@ namespace ToastRT
             // +1.3-2.6) + 1 AO ray + leaves at LOD 0 (+0.6 Woods) + lamps / shadows / shafts (+0.5) = about 9-11 ms; Max = High
             // + a second GI ray and AO ray, longer rays, 128 lamps = about 12-15 ms. A pick during a raid parks the checkerboard
             // and scene rows until the next raid.
-            Preset = c.Bind(RtConfig.S1, PresetKey, RtPreset.Medium, D(
+            Preset = c.Bind(RtConfig.S1, PresetKey, NewFileDefault(), D(   // the card's baseline (1.5.3): F12 "reset" goes back to it
                 PresetText));
             // Used while the FPS camera's SSAO (HBAO) is on. HBAO is an image effect that multiplies the whole lit picture after our
             // composite, and our AO is applied after the game-match bound, so at 1 both darken corners in full. Default 0.5, measured
@@ -118,9 +129,9 @@ namespace ToastRT
                 "Corner shading strength used while the game's own SSAO (Settings > Graphics) is on: both darken corners, so you may " +
                 "want less here (0 = leave corners to the game's SSAO). No cost.", new AcceptableValueRange<float>(0f, 1f)));
             AllowUnder12GB = c.Bind(RtConfig.S1, "Allow on cards under 12 GB", false, D(
-                // key name kept for cfg compatibility; the actual limit is 16 GB
-                "For testing only: ray tracing is off on graphics cards with less than 16 GB of video memory. On = try anyway " +
-                "(a raid still starts without it if too little memory is free). Not supported. Applies from the next raid."));
+                // retired in 1.5.3 (video memory is no longer a gate): still bound so an older settings file keeps its line; never read;
+                // hidden in F12 (Redstone.F12Menu.Hidden)
+                "No longer used: since 1.5.3 every AMD Radeon RX 9000 card runs ray tracing; 12 GB cards start at Medium, 8 GB cards at Low."));
             AoHbaoDefaultMove(c);
             DefaultsOn14(c);   // before the preset start-up below: "Tracers as light" is a preset row
             Defaults152(c);    // before DefaultsOff151: it reads whether the 1.5.1 switch had run in a 1.5.1 build
@@ -155,8 +166,9 @@ namespace ToastRT
                 if (!saved)
                 {
                     RtPreset found = Detect();
-                    if (found != RtPreset.Custom) { SetPreset(found); StartNote = "first start of the presets: the current values are exactly " + found + " (nothing changed)"; }
-                    else if (Untouched()) { int n = Write(RtPreset.Medium, false); SetPreset(RtPreset.Medium); StartNote = "default settings: Medium applied (" + n + " value(s) set)"; }
+                    if (found == RtPreset.Medium && NewFileDefault() != RtPreset.Medium && Untouched()) { RtPreset d = NewFileDefault(); int n = Write(d, false); SetPreset(d); StartNote = "default settings: " + d + " applied (" + n + " value(s) set)" + CardNote(); }
+                    else if (found != RtPreset.Custom) { SetPreset(found); StartNote = "first start of the presets: the current values are exactly " + found + " (nothing changed)"; }
+                    else if (Untouched()) { RtPreset d = NewFileDefault(); int n = Write(d, false); SetPreset(d); StartNote = "default settings: " + d + " applied (" + n + " value(s) set)" + CardNote(); }
                     else { SetPreset(RtPreset.Custom); StartNote = "first start of the presets: the current values match no preset: Custom (nothing changed)"; }
                 }
                 else if (start != RtPreset.Custom && !Matches(start))
@@ -341,7 +353,7 @@ namespace ToastRT
         private static void Build()
         {
             Rows.Clear(); ByEntry.Clear(); Missing.Clear();
-            string s2 = RtConfig.S2, s3 = RtConfig.S3, s6 = Redstone.Sections.Rt + "6. Lamps", s7 = Redstone.Sections.Rt + "7. Foliage", s8 = Redstone.Sections.Rt + "8. Characters and doors";
+            string s6 = Redstone.Sections.Rt + "6. Lamps", s7 = Redstone.Sections.Rt + "7. Foliage", s8 = Redstone.Sections.Rt + "8. Characters and doors";
             //                                                   Low      Medium   High     Max
             Add(RtConfig.Checkerboard,                           true,    true,    false,   false,   ctx: true, legacy: false);   // halves the GI trace cost; legacy = the old default (a saved Medium at old defaults gets it)
             Add(RtConfig.GiRays,                                 1,       1,       1,       2);
@@ -719,8 +731,104 @@ namespace ToastRT
         // ------------------------------------------------------------------ helpers
         private static void RaiseChanged()
         {
+            WarnSmallCard(false);
             try { Changed?.Invoke(); }
             catch (Exception x) { Log("[preset] a Changed handler failed: " + x.Message); }
+        }
+
+        // ------------------------------------------------------------------ cards under 16 GB (1.5.3)
+        /// <summary>Test seam: the card's dedicated video memory in MB (0 = unknown: Medium baseline, never warned). Default: the host's probe.</summary>
+        internal static Func<int> CardMB = ReadCardMB;
+        /// <summary>The last warning shown (offline tests); null = none yet.</summary>
+        internal static string LastWarning;
+        internal static int WarnCount;
+        private static string _warnedState = "";
+
+        private static int ReadCardMB()
+        {
+            try { Redstone.GpuInfo g = Redstone.Plugin.Gpu; if (g != null && g.VramMB > 0) return g.VramMB; } catch (Exception) { }
+            try { return UnityEngine.SystemInfo.graphicsMemorySize; } catch (Exception) { return 0; }
+        }
+
+        private static int SafeCardMB() { try { return CardMB != null ? CardMB() : 0; } catch (Exception) { return 0; } }
+
+        /// <summary>An RDNA 4 card under 16 GB (8 / 12 GB): its baseline for a new settings file, a warning above it.</summary>
+        internal static bool SmallCard() => Redstone.GpuGate.LowVram(SafeCardMB());
+
+        /// <summary>The card's baseline preset index (owner, 1.5.3): 1 = Medium (12 and 16 GB, or not reported), 0 = Low (8 GB).</summary>
+        internal static int BaselineIndex() => Redstone.GpuGate.VramBaseline(SafeCardMB());
+
+        /// <summary>The preset a new settings file starts with: Medium on 12 and 16 GB, Low on 8 GB.</summary>
+        internal static RtPreset NewFileDefault() { int b = BaselineIndex(); return b >= 2 ? RtPreset.High : b == 1 ? RtPreset.Medium : RtPreset.Low; }
+
+        private static string CardNote() => " (the graphics card has " + Redstone.GpuGate.Gb(SafeCardMB()) + " of video memory: " + NewFileDefault() + " is its default)";
+
+        /// <summary>The first preset row whose value is above Low's (more detail, more video memory), or null = at Low or below.
+        /// A saved Medium / High / Max always has one.</summary>
+        internal static string AboveLowRow() => AboveBaseRow(0);
+
+        /// <summary>The first preset row above the given preset index's value (0 Low, 1 Medium, 2 High), or null.</summary>
+        internal static string AboveBaseRow(int baseIdx)
+        {
+            foreach (Row r in Rows) if (AboveBase(r, Now(r), baseIdx)) return r.Entry.Definition.Key;
+            return null;
+        }
+
+        /// <summary>Is v above the row's Low value? The direction comes from the table itself: the first of Medium / High / Max that
+        /// differs from Low (Terrain step 4 -> 2 and Min object size 1 -> 0.25 go down, Checkerboard GI on -> off goes down from 1 to
+        /// 0, everything else goes up). 0 where Max is 0 and Low is not means "no limit" (simpler models above N triangles, GI leaf
+        /// range) and counts as above. A row equal at every preset has no direction and never counts.</summary>
+        internal static bool AboveLow(Row r, object v) => AboveBase(r, v, 0);
+
+        /// <summary>Is v above the row's value at preset index baseIdx? Direction as in AboveLow (from the table, Low vs the others).</summary>
+        internal static bool AboveBase(Row r, object v, int baseIdx)
+        {
+            object low = r.V[0], bas = r.V[Math.Max(0, Math.Min(3, baseIdx))];
+            if (v == null || Equals(v, bas)) return false;
+            double? bv = Num(bas);
+            double? lv = Num(low), x = Num(v), mx = Num(r.V[3]);
+            if (lv == null || x == null || bv == null) return false;
+            if (x.Value == 0.0 && mx.HasValue && mx.Value == 0.0 && bv.Value != 0.0) return true;   // 0 = "no limit" (above any limit)
+            for (int i = 1; i < 4; i++)
+            {
+                double? pv = Num(r.V[i]);
+                if (pv == null || pv.Value == lv.Value) continue;
+                return pv.Value > lv.Value ? x.Value > bv.Value : x.Value < bv.Value;
+            }
+            return false;
+        }
+
+        private static double? Num(object v)
+        {
+            try
+            {
+                if (v is bool b) return b ? 1.0 : 0.0;
+                if (v is Enum) return System.Convert.ToInt32(v, CultureInfo.InvariantCulture);
+                if (v is int || v is float || v is double) return System.Convert.ToDouble(v, CultureInfo.InvariantCulture);
+            }
+            catch (Exception) { }
+            return null;
+        }
+
+        /// <summary>The warning on a card under 16 GB whose settings are above its baseline (8 GB: Low, 12 GB: Medium): at once when the preset changes to such a state
+        /// (also at game start), and at every raid start (raidStart = true, from RtScene). Never blocks or changes anything. Never throws.</summary>
+        internal static void WarnSmallCard(bool raidStart)
+        {
+            try
+            {
+                if (Preset == null || Rows.Count == 0 || !SmallCard()) { _warnedState = ""; return; }
+                string row = AboveBaseRow(BaselineIndex());
+                if (row == null) { _warnedState = ""; return; }
+                string state = Current.ToString();
+                if (!raidStart && state == _warnedState) return;   // the same preset again (a Custom edit, a parked write): already told
+                _warnedState = state;
+                int mb = SafeCardMB();
+                LastWarning = RtNotices.SmallCardAbove(Redstone.GpuGate.CardName(Redstone.Plugin.Gpu), mb, NewFileDefault().ToString());
+                WarnCount++;
+                Log("[preset] " + Redstone.GpuGate.Gb(mb) + " card above " + NewFileDefault() + " (" + Current + ", first row above it: '" + row + "')" + (raidStart ? " at raid start" : "") + ": warned");
+                Redstone.Notices.Once("rt.vram.abovelow." + WarnCount, LastWarning);
+            }
+            catch (Exception x) { Log("[preset] small-card warning skipped: " + x.Message); }
         }
 
         private static int SafeWorld() { try { return RaidWorld != null ? RaidWorld() : 0; } catch (Exception) { return 0; } }

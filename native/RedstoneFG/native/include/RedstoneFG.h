@@ -30,7 +30,7 @@ extern "C" {
 #define RFG_INSTALL_D3D12_DEBUG    0x0040u  // D3D12 debug layer on our device factory (needs D3D12SDKLayers.dll 1.616 next to D3D12Core.dll);
                                             // every message goes to the log (development only)
 #define RFG_INSTALL_ALLOW_OTHER_GPU 0x0080u  // test override: skip the card family check (SPT-Redstone "Allow non-AMD graphics cards")
-#define RFG_INSTALL_ALLOW_LOW_VRAM  0x0100u  // test override: skip the 16 GB check (SPT-Redstone "Allow on cards under 12 GB")
+#define RFG_INSTALL_ALLOW_LOW_VRAM  0x0100u  // skip the 16 GB check; since SPT-Redstone 1.5.3 the preloader always passes it (every RDNA 4 card)
 
 // ---- options (RfgSetOptions, any time) ----
 #define RFG_OPT_ANTILAG2           0x0001u  // AMD Anti-Lag 2 (DX12, on our device) on

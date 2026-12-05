@@ -4,9 +4,9 @@
 // BepInEx's Doorstop runs patchers during Mono's start-up (mono_jit_init_version), which Unity performs before
 // "GfxDevice: creating device client" (the preloader's log lines appear later in Player.log only because BepInEx replays them
 // when the chainloader starts). RedstoneFG records whether d3d11.dll was already loaded at that moment, and its log and the
-// F12 status report "loaded too late" if so. With the option off (the default) nothing is loaded. Skipped on Fika headless
+// F12 status report "loaded too late" if so. With the option off nothing is loaded (on by default since 1.5.3). Skipped on Fika headless
 // clients (-batchmode / -nographics). RedstoneFG itself refuses graphics cards SPT-Redstone does not support (same rule as
-// the plugin's gate, with the plugin's two test overrides passed on). Licence GPL-3.0 (part of SPT-Redstone).
+// the plugin's gate, with the plugin's test override passed on; any video memory size since 1.5.3). Licence GPL-3.0 (part of SPT-Redstone).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -31,7 +31,9 @@ namespace RedstoneFG.Preloader
         private const string FsrInfiniteKey = "Infinite depth";
         private const bool FsrInfiniteDefault = false;
         private const int RfgAbi = 2;   // RFG_ABI_VERSION in RedstoneFG.h
-        private const string RtMainSection = "RT: 1. Ray tracing", AllowLowVramKey = "Allow on cards under 12 GB";
+        // 1.5.3: video memory is no longer a gate of SPT-Redstone (every RDNA 4 card: RX 9060 XT 8 GB, RX 9070 GRE 12 GB, ...), so
+        // RFG_INSTALL_ALLOW_LOW_VRAM is always passed: RedstoneFG.dll's own 16 GB rule (Hooks.cpp kMinVramMB) is switched off without a
+        // native rebuild. The old setting "RT: 1. Ray tracing > Allow on cards under 12 GB" is retired and not read.
         private const uint RFG_INSTALL_PROXY = 0x1, RFG_INSTALL_HINT_DEPTH_INFINITE = 0x10, RFG_INSTALL_ALLOW_OTHER_GPU = 0x80, RFG_INSTALL_ALLOW_LOW_VRAM = 0x100;
 
         [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)] private static extern IntPtr LoadLibraryExW(string path, IntPtr file, uint flags);
@@ -51,7 +53,7 @@ namespace RedstoneFG.Preloader
                 { log.LogInfo("headless (-batchmode / -nographics): frame generation not loaded"); return; }
                 string cfg = Path.Combine(Paths.ConfigPath, "spt.redstone.cfg");
                 Dictionary<string, string> v = ReadCfg(cfg);
-                bool fg = Bool(v, FgSection, FgKey, false);
+                bool fg = Bool(v, FgSection, FgKey, true);   // 1.5.3: frame generation is on by default (owner); a new install (no cfg) loads it at once
                 bool fsrModule = Bool(v, FsrModuleSection, FsrModuleKey, true), fsr = Bool(v, FsrMainSection, FsrMainKey, true);
                 if (!fg) { log.LogInfo("frame generation off in spt.redstone.cfg: not loaded (the game's swap chain is untouched)"); return; }
                 if (!fsrModule || !fsr) { log.LogInfo("frame generation on, but the FSR module / FSR 4 is off: not loaded"); return; }
@@ -68,7 +70,7 @@ namespace RedstoneFG.Preloader
                 var install = (RfgInstallFn)Marshal.GetDelegateForFunctionPointer(GetProcAddress(h, "RfgInstall"), typeof(RfgInstallFn));
                 uint flags = RFG_INSTALL_PROXY | (InfiniteDepth(v) ? RFG_INSTALL_HINT_DEPTH_INFINITE : 0) |
                              (Bool(v, FsrAdvSection, AllowOtherKey, false) ? RFG_INSTALL_ALLOW_OTHER_GPU : 0) |
-                             (Bool(v, RtMainSection, AllowLowVramKey, false) ? RFG_INSTALL_ALLOW_LOW_VRAM : 0);
+                             RFG_INSTALL_ALLOW_LOW_VRAM;   // 1.5.3: any video memory size (the card family rule stays)
                 int ok = install(fgDir, agility, flags);
                 log.LogInfo("RedstoneFG " + (ok != 0 ? "installed" : "not installed (see fg/RedstoneFG.log)") + "; d3d11.dll loaded before: " +
                             (d3d11Before ? "yes (too late: the swap chain may already exist)" : "no (early enough)") + "; Agility folder: " + (agility ?? "none (OS D3D12)"));

@@ -60,7 +60,7 @@ namespace Redstone
         /// <summary>The RT module started but idle (nothing loaded, nothing patched), or null = it runs. enable = RT: 1. Ray tracing > Enable at game start.</summary>
         public static string RtIdle(bool enable) => enable ? null : "Enable is off (RT: 1. Ray tracing > Enable, read at game start)";
 
-        /// <summary>FSR part on this GPU. SPT-Redstone runs only on the supported cards (GpuGate: Radeon RX 9000 with 16 GB); on any
+        /// <summary>FSR part on this GPU. SPT-Redstone runs only on the supported cards (GpuGate: Radeon RX 9000 series, RDNA 4, any video memory size); on any
         /// other card the FSR part stays idle (no patch, no status line; the game's own FSR 3 and DLSS are untouched), unless a test
         /// setting lets the card through (GpuGate.Decide) or the scripted test client's "Menu test: FSR 4 row without FSR 4" is on. The host shows the one notice (Plugin.GpuAfterStart). null = start.</summary>
         public static string FsrIdle(GpuDecision gpu, bool menuTest)

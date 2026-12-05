@@ -19,9 +19,11 @@ namespace ToastRT
     {
         internal const float BigStructureM = 20f, Lod1BoundsShare = 0.9f;
         internal const double SceneBytesPerTriangle = 59.2, SceneBytesPerInstance = 352.0, VramMarginMB = 300.0;
-        // The video memory rule is the plugin's supported-hardware gate (Redstone.GpuGate.LowVram: under 16 GB; a 16 GB card reports
-        // about 16,300 MB, a 12 GB card about 12,272 MB). RT does not start at all on such a card unless the "Allow on cards under
-        // 16 GB" testing setting is on; the check below repeats it per raid (a change of that setting applies at the next raid).
+        // Video memory (1.5.3): no longer a gate. Every RDNA 4 card reads the scene; a card under 16 GB (Redstone.GpuGate.LowVram: a
+        // 16 GB card reports about 16,300 MB, a 12 GB card about 12,272 MB, an 8 GB card about 8,180 MB) is warned at raid start when
+        // its settings are above its baseline (12 GB: Medium, 8 GB: Low; RtPresets.WarnSmallCard). The raid-start free-memory check (SceneBudgetReport, rule in
+        // RtVramRule) is the safety net: on such a card ray tracing stays off for a raid that would push the game into shared
+        // memory, with a notice that says so; a 16 GB card only gets the "nearly full" notice (as before 1.5.3).
 
         private static int _lodN, _lodSwitched, _lodKeptBig, _lodKeptBounds;
         private static long _lodSaved;
@@ -34,7 +36,7 @@ namespace ToastRT
         private static readonly HashSet<int>[] _whatIfMeshes = { new HashSet<int>(), new HashSet<int>(), new HashSet<int>() };
         private static readonly HashSet<int> _lodMeshes = new HashSet<int>();   // the last hand-over's scene estimate (overlay / report)
 
-        /// Run, first step: the knobs of this read; the under-12 GB rule (no read at all when it refuses).
+        /// Run, first step: the knobs of this read; the small-card warning (never refuses since 1.5.3; refuse stays for the signature).
         static partial void SceneBudgetBegin(ref string refuse)
         {
             _lodN = RtPresets.Lod1Above != null ? RtPresets.Lod1Above.Value : 0;
@@ -44,12 +46,7 @@ namespace ToastRT
             RtPresets.SceneRead(RtPresets.SceneKey());
             int mb = 0;
             try { mb = SystemInfo.graphicsMemorySize; } catch (Exception) { }
-            bool allow = RtPresets.AllowUnder12GB != null && RtPresets.AllowUnder12GB.Value;
-            if (Redstone.GpuGate.LowVram(mb) && !allow)
-            {
-                refuse = "this graphics card has " + Redstone.GpuGate.Gb(mb) + " of video memory (under 16 GB): ray tracing is off unless 'Allow on cards under 16 GB (testing)' is on (F12 > SPT-Redstone, Show advanced)";
-                Redstone.Notices.Once("rt.vram.under16", RtNotices.LowVram(Redstone.GpuGate.CardName(Redstone.Plugin.Gpu), mb));
-            }
+            RtPresets.WarnSmallCard(true);   // a card under 16 GB above Low: the "at your own risk" warning, every raid
             RtModule.Log("[scene] budget: preset " + RtPresets.Current + ", terrain step " + F(RtConfig.TerrainStep) + ", min object size " + F(RtConfig.MinObjectSize)
                          + " m, simpler models above " + (_lodN > 0 ? _lodN.ToString(CultureInfo.InvariantCulture) + " triangles" : "off (always LOD0)")
                          + ", budget " + Budget() + " MB; card " + mb + " MB" + (refuse != null ? ": not read (" + refuse + ")" : ""));
@@ -179,15 +176,36 @@ namespace ToastRT
             var st = new RtStats { structSize = 200, gpuMs = new float[16], gpuMsAvg = new float[16] };
             try { RtNative.RtQueryStats(ref st); } catch (Exception) { return; }
             if (st.vramBudgetMB <= 0f) return;
-            double need = est + (st.rrMB > 1f ? 0.0 : FrameAndRrMB) + VramMarginMB;
+            double need = RtVramRule.NeedMB(est, st.rrMB > 1f);
             double free = st.vramBudgetMB - st.vramUsedMB;
-            RtModule.Log("[scene] video memory at raid start: " + free.ToString("F0", inv) + " MB free of a " + st.vramBudgetMB.ToString("F0", inv) + " MB budget, RT needs about "
-                         + need.ToString("F0", inv) + " MB" + (free < need ? ": not enough" : ": ok"));
-            if (free >= need) return;
-            Redstone.Notices.Once("rt.vram.low", RtNotices.NotEnoughVram(need, free));
             int mb = 0;
             try { mb = SystemInfo.graphicsMemorySize; } catch (Exception) { }
-            if (Redstone.GpuGate.LowVram(mb)) refuse = true;   // opted in on a small card (under 16 GB): never push the game into shared memory
+            RtVramRule.Verdict v = RtVramRule.Decide(Redstone.GpuGate.LowVram(mb), st.vramBudgetMB, st.vramUsedMB, need);
+            RtModule.Log("[scene] video memory at raid start: " + free.ToString("F0", inv) + " MB free of a " + st.vramBudgetMB.ToString("F0", inv) + " MB budget, RT needs about "
+                         + need.ToString("F0", inv) + " MB: " + (v == RtVramRule.Verdict.Ok ? "ok" : v == RtVramRule.Verdict.Warn ? "not enough (16 GB card: notice only)" : "not enough: ray tracing off this raid (card under 16 GB)"));
+            if (v == RtVramRule.Verdict.Ok) return;
+            if (v == RtVramRule.Verdict.Warn) { Redstone.Notices.Once("rt.vram.low", RtNotices.NotEnoughVram(need, free)); return; }
+            Redstone.Notices.Once("rt.vram.off." + Map, RtNotices.VramOffThisRaid(Map, need, free));   // says that ray tracing is off; the settings are not changed
+            refuse = true;
+        }
+    }
+
+    /// <summary>The raid-start free video memory rule (pure; test/VramTest.cs). need = scene estimate + Ray Regeneration and frame
+    /// textures while not allocated yet (RtScene.FrameAndRrMB 620: about 290 MB Ray Regeneration + about 320 MB frame textures at
+    /// 2293x960) + a 300 MB margin. free = DXGI budget - used. A card under 16 GB: not enough = ray tracing off for this raid (never
+    /// push the game into shared memory: Ray Regeneration in shared memory costs tens of ms per frame); a 16 GB card: a notice only.</summary>
+    internal static class RtVramRule
+    {
+        internal enum Verdict { Ok, Warn, Off }
+
+        internal static double NeedMB(double sceneMB, bool frameAllocated) =>
+            sceneMB + (frameAllocated ? 0.0 : RtScene.FrameAndRrMB) + RtScene.VramMarginMB;
+
+        internal static Verdict Decide(bool smallCard, double budgetMB, double usedMB, double needMB)
+        {
+            if (budgetMB <= 0.0) return Verdict.Ok;   // DXGI numbers unknown: not checked
+            if (budgetMB - usedMB >= needMB) return Verdict.Ok;
+            return smallCard ? Verdict.Off : Verdict.Warn;
         }
     }
 }

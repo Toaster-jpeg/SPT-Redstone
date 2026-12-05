@@ -43,8 +43,15 @@ namespace ToastRT
             "Ray tracing in the hideout is off until the game restarts after an error; raids are not affected. See BepInEx/LogOutput.log." + Off;
         internal const string EnableOff = "Ray tracing is off. To use it: F12 > SPT-Redstone > 2. Ray tracing > Ray tracing, then restart the game.";
 
-        internal static string LowVram(string card, int mb) =>
-            "Ray tracing is off: it needs a graphics card with 16 GB of video memory, and the " + card + " has " + Redstone.GpuGate.Gb(mb) + "." + Off;
+        /// <summary>1.5.3: a card under 16 GB whose ray tracing settings are above its baseline (8 GB: Low, 12 GB: Medium; shown at the
+        /// change and at every raid start).</summary>
+        internal static string SmallCardAboveLow(string card, int mb) => SmallCardAbove(card, mb, "Low");
+        internal static string SmallCardAbove(string card, int mb, string baseline) =>
+            "Ray tracing: " + (string.IsNullOrEmpty(card) || card.StartsWith("an ", StringComparison.Ordinal) || card.StartsWith("vendor ", StringComparison.Ordinal) ? "this graphics card" : "the " + card) + " has " + Redstone.GpuGate.Gb(mb) + " of video memory. Settings above " + baseline + " can run out of video memory and cause stutter or crashes - at your own risk.";
+        /// <summary>1.5.3: a card under 16 GB without enough free video memory at raid start: off for this raid, settings unchanged.</summary>
+        internal static string VramOffThisRaid(string map, double needMB, double freeMB) =>
+            "Ray tracing is off this raid on " + map + ": not enough free video memory (needs about " + (needMB / 1024.0).ToString("F1", Inv) + " GB, "
+            + (Math.Max(0.0, freeMB) / 1024.0).ToString("F1", Inv) + " GB free). Pick a lower Lighting preset or lower Texture quality." + Off;
         internal static string NotEnoughVram(double needMB, double freeMB) =>
             "Ray tracing: video memory is nearly full (it needs about " + (needMB / 1024.0).ToString("F1", Inv) + " GB free, "
             + (Math.Max(0.0, freeMB) / 1024.0).ToString("F1", Inv) + " GB free now). If the game stutters, lower Texture quality or close other programs.";

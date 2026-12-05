@@ -9,7 +9,7 @@
 #ifndef TOASTRT_BUILD
 #define TOASTRT_BUILD 1
 #endif
-#define TRT_VERSION "1.5.2"      // release version (logged by RtInit; build/build.sh puts it into BUILDINFO.txt)
+#define TRT_VERSION "1.5.3"      // release version (logged by RtInit; build/build.sh puts it into BUILDINFO.txt)
 #include <windows.h>
 #include <d3d11_4.h>
 #include <d3d12.h>

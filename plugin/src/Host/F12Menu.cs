@@ -97,6 +97,7 @@ namespace Redstone
         internal static readonly string[][] Hidden =
         {
             new[] { Rt1, "GI before HBAO" },   // 1.3.0: the game's HBAO is an image effect, there is no order to keep (A1)
+            new[] { Rt1, "Allow on cards under 12 GB" },   // 1.5.3: video memory is no longer a gate (every RX 9000 card runs; under 16 GB starts at Low)
         };
 
         /// <summary>Advanced settings with a clearer F12 name than their cfg key, or another group than their section's
@@ -124,7 +125,6 @@ namespace Redstone
             new Row(Sections.Rt + "3. Sun", "Sun shafts at night (moon)", "Sun shafts at night (moon; reserved, does nothing yet)", null),
             new Row(Rt1, "VRAM guard", "Video memory guard", null),
             new Row(Rt1, "Rebuild hideout scene", "Rebuild hideout scene (ray tracing)", null),   // hideout
-            new Row(Rt1, "Allow on cards under 12 GB", "Allow on cards under 16 GB (testing)", null),
             new Row(Sections.Fsr + "3. Advanced", "Allow non-AMD graphics cards", "Allow unsupported graphics cards (testing)", null),
             new Row(Rt1, "GI strength", "Bounce light brightness (GI strength)", RtLook),
             new Row(Rt1, "AO strength", "Corner shading strength (AO strength)", RtLook),

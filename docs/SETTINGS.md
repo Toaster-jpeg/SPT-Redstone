@@ -28,7 +28,7 @@ Groups are listed in the order F12 shows them.
 | F12 name | cfg key | Default | Range / choices | What it does |
 |---|---|---|---|---|
 | FSR 4 upscaling | Enable | on | on / off | AMD FSR 4 in place of the game's FSR 3. Off = the game's own FSR 3.0 and its normal "FSR 3.0" row. |
-| Quality mode in raid | Mode in raid | FollowGraphicsMenu | FollowGraphicsMenu, FullResolution, Quality, Balanced, Performance, UltraPerformance | FSR 4 mode in raids. FollowGraphicsMenu = the mode picked in Settings > Graphics. Used only while an AMD FSR 4 mode is picked there. Hitch. |
+| Quality mode in raid | Mode in raid | Quality | FollowGraphicsMenu, FullResolution, Quality, Balanced, Performance, UltraPerformance | FSR 4 mode in raids. FollowGraphicsMenu = the mode picked in Settings > Graphics. Used only while an AMD FSR 4 mode is picked there; any other value replaces that mode in raids (pick FollowGraphicsMenu to use Native AA or another mode from the Graphics menu in raids). The default applies to a new settings file only. Hitch. |
 | Sharpness | Sharpness | 0.2 | 0 to 1 | AMD's sharpening after upscaling (0 = off). Default 0.2, and no sharpening at Native AA unless you set it (measured: less shimmer). No cost. Also the "AMD FSR 4 sharpness" row in Settings > Graphics. |
 | *Advanced:* Upscaler | Upscaler | FSR 4 | FSR 4, FSR 3.1 | FSR 4 = AMD FSR 4 (FSR 3.1 takes over by itself if FSR 4 is not available or fails). FSR 3.1 = always FSR 3.1, for comparison. Applies at once, with one short pause. |
 | *Advanced:* Native AA | Native AA | off | on / off | Render at (almost) full resolution and use FSR 4 only to smooth edges. Same as "Native AA" in the AMD FSR 4 row. |
@@ -49,18 +49,18 @@ Groups are listed in the order F12 shows them.
 | F12 name | cfg key | Default | Range / choices | Preset | What it does |
 |---|---|---|---|---|---|
 | Ray tracing | Enable | on | on / off | | Ray-traced lighting. Turning it on: game start. Turning it off: at once. Same as the "Ray tracing" row in Settings > Graphics. |
-| Quality preset | Quality preset | Medium | Low, Medium, High, Max, Custom | | Detail and cost of ray tracing. Same as the "Lighting" row in Settings > Graphics. Custom = you changed a detail setting yourself. Some parts apply from the next raid. |
+| Quality preset | Quality preset | Medium (12 and 16 GB cards); Low (8 GB) | Low, Medium, High, Max, Custom | | Detail and cost of ray tracing. Same as the "Lighting" row in Settings > Graphics. Custom = you changed a detail setting yourself. Some parts apply from the next raid. A new settings file starts at the card's preset: Medium with 12 or 16 GB of video memory (or when the card does not report it), Low with 8 GB (RX 9060 XT 8 GB, RX 9060). On a 12 GB or 8 GB card anything above that preset is allowed, with a warning that it can run out of video memory (at your own risk). A saved preset is never changed. |
 | Ray tracing in the hideout | Ray tracing in the hideout | on | on / off | | Ray-traced bounce light, corner shading and lamp light in your hideout, never more than 20 % brighter than the game's own lighting there. Off = the game's own lighting in the hideout (raids are not affected). Applies at once. |
 | On / off compare key | On / off key (A/B) | Left Ctrl + F6 | any key | | Switches ray tracing off and on while you play, to compare with the game's lighting. Every game start begins with it on. |
 | *Advanced:* Bounce light and corner shading | Indirect light (GI + AO) | on | on / off | | Indirect light and ambient occlusion: the main part of ray tracing and most of its cost. Off = only ray-traced sun shadows remain. |
 | *Advanced:* Ray-traced sun shadows | Sun shadows | on | on / off | | Ray-traced sun shadows on top of the game's own. Small cost. |
-| *Advanced:* Allow on cards under 16 GB (testing) | Allow on cards under 12 GB | off | on / off | | For testing only. Lets ray tracing try to run on a card with less than 16 GB of video memory. Not supported. Next raid. |
 | *Advanced:* Video memory guard | VRAM guard | 0 | 0, 1 | | When video memory looks too full at raid start: 0 = warn and use ray tracing anyway, 1 = no ray tracing in that raid. Next raid. |
 | *Advanced:* Paused | Paused | off | on / off | | On = ray tracing is paused and the game's lighting is shown. It stays loaded, so switching back is instant. Same as Lighting "Off" in Settings > Graphics. |
 | *Advanced:* Rebuild hideout scene (ray tracing) | Rebuild hideout scene | off | on / off | | Reads the hideout again for ray tracing, for example after a mod placed new objects there. Switches itself off again. The game's own lighting shows for a second or two. |
 | Ray tracing in scopes | Ray tracing in scopes | Full | Off, SunShadows, Full | yes | Ray-traced lighting inside magnified scopes. Off = the game's own lighting in the scope; SunShadows = ray-traced sun shadows only (small cost); Full = also bounce light and corner shading, so the picture in the lens matches the one around it (about 1 ms while aiming). No cost while not aiming. Off frees its video memory at the next raid. |
 | *Advanced:* Pause GI and reflections under thermal | Pause GI and reflections under thermal | on | on / off | | Ray tracing pauses while thermal vision is on: the thermal picture replaces the lighting. Off = keep ray tracing running under thermal vision. |
 | *Advanced:* Shadow proxies cast shadows only | Shadow proxies cast shadows only | on | on / off | | The game's shadow-only stand-in models block sunlight and lamp light as in the game, but do not reflect or bounce light (no doubled walls in the bounce light). Next raid. Leave on. |
+| *Advanced:* Replace game SSAO | Replace game SSAO | on | on / off | | Turns the game's own SSAO off while ray-traced corner shading is on. The game's SSAO is screen-based: its dark areas under vehicles and in corners grow and shrink as you move. Your SSAO setting comes back when ray tracing is off. Leave on. |
 | *Advanced:* Remove leftover game sky ambient | Remove leftover game sky ambient | on | on / off | | On maps where the game adds an extra sky glow on top of its own lighting, leave it out while ray-traced bounce light is drawn (ray tracing already brings the sky light). |
 
 ### `[RT: 2. Quality]` (shown in this group)
@@ -118,7 +118,7 @@ The other settings of this section are under [Ray tracing: brightness and look](
 
 | F12 name | cfg key | Default | Range / choices | What it does |
 |---|---|---|---|---|
-| Frame generation | Enable frame generation | off | on / off | AMD FSR frame generation: about twice the frames on screen, for smoother motion. Adds a little input delay; best when you already have 60 fps or more. Needs FSR 4 upscaling and an AMD FSR 4 mode. Turning it on the first time: game start. After that it switches on and off at once. |
+| Frame generation | Enable frame generation | on | on / off | AMD FSR frame generation: about twice the frames on screen, for smoother motion. Adds a little input delay; best when you already have 60 fps or more. Needs FSR 4 upscaling and an AMD FSR 4 mode. Turning it on the first time: game start. After that it switches on and off at once. |
 | Frame generation off in scopes | Off while aiming through an optic | off | on / off | No generated frames while you aim through a magnified scope, where they can smear. |
 | Frame generation status | Status | (written by the mod) | read-only | What frame generation is doing, for example waiting for a game restart. |
 | *Advanced:* HUD handling | HUD handling | None | None, HudlessCopy | None = normal. HudlessCopy = try this if HUD text or markers wobble or smear while you turn. |
@@ -130,7 +130,7 @@ The other settings of this section are under [Ray tracing: brightness and look](
 
 | F12 name | cfg key | Default | Range / choices | What it does |
 |---|---|---|---|---|
-| Anti-Lag 2 | AMD Anti-Lag 2 | off | on / off | AMD Anti-Lag 2: lowers input delay. Helps most when the graphics card is the limit. Works with or without frame generation, and replaces the driver's own Anti-Lag while on. Applies at once. |
+| Anti-Lag 2 | AMD Anti-Lag 2 | on | on / off | AMD Anti-Lag 2: lowers input delay. Helps most when the graphics card is the limit. Works with or without frame generation, and replaces the driver's own Anti-Lag while on. Applies at once. |
 | *Advanced:* Anti-Lag 2 status | Status | (written by the mod) | read-only | What Anti-Lag 2 is doing. |
 
 ## 4. Overlay and notices
@@ -209,6 +209,7 @@ Lighting look:
 | Lighting look: tint override | -1 | -1 to 1 | Tuning: how much the bounce light is pulled toward the game's ambient colour (Balanced 0.30, Realistic 0.10). -1 = the look's own value. |
 | Lighting look: linear light sum override | -1 | -1 to 1 | Tuning: how far bounce light adds to the game's light like real light (1) instead of in the game's own colour space (0) (Balanced 0.5, Realistic 1). -1 = the look's own value. |
 | Lighting look: in fog, ease toward the Game look | 1 | 0 to 1 | In fog, light comes from all around, so shade is not as deep. 1 = the look moves toward Game as the fog thickens (clear weather is not affected); 0 = the look's full shade in fog too (can be much darker than the game). Leave at 1. |
+| Lighting look: when overcast, ease toward the Game look | 1 | 0 to 1 | Balanced / Realistic: on an overcast day (no direct sun, also in rain) all light comes from the sky, so shade is not as deep. 1 = the look moves toward Game as the clouds close (clear and partly cloudy days and nights are not affected); 0 = the look's full shade when overcast too (can be much darker than the game). Leave at 1. |
 
 Sun and surface detail (the parts of "Sun and surface detail"):
 
@@ -395,6 +396,7 @@ Advanced only. Section `[RT: 2. Quality]`. "Light bounces" from this section is 
 | Checkerboard (half the bounce rays) | Checkerboard GI | on | on / off | yes | Traces half of the bounce-light rays and fills in the rest: much cheaper, slightly softer. Hitch. When the preset changes it during a raid, it applies after the raid. |
 | Bounce rays per pixel | GI rays per pixel | 1 | 1 to 4 | yes | More = less grain while moving, about +0.5 ms each. |
 | AO rays per pixel | AO rays per pixel | 0 | 0 to 4 | yes | 0 = corner shading comes from the bounce rays; 1 to 4 = extra short rays for finer contact shadows, about +0.15 ms each. |
+| Overcast: more rays | Overcast: more rays | on | on / off | | On an overcast day (no direct sun, also in rain) the sun costs almost nothing, so that time goes to more rays: at least 2 corner-shading and 2 reflection rays per pixel, and 2 bounce-light rays while Checkerboard is on. Shade and wet ground settle much faster after you move. Not at the Low preset. Leave on. |
 | AO radius (m) | AO radius (m) | 1.0 | 0.05 to 10 | | How far from a wall or object corner shading reaches. |
 | Sky light scale | Sky light scale | 1.0 | 0 to 4 | | Brightness of sky light coming in through openings (1 = as the game). |
 | Sky light at hit scale | Sky light at hit scale | 1.0 | 0 to 4 | | Brightness of sky light on the surfaces the bounce light comes from. |
@@ -603,7 +605,7 @@ When you update from an older version, the new preset settings take your preset'
 | Frame generation (when it was off at game start) | next game start |
 | Allow unsupported graphics cards (testing) | next game start |
 | Show AMD FSR 4 in the Graphics menu | next time you open Settings |
-| Video memory guard, Allow on cards under 16 GB (testing) | next raid |
+| Video memory guard | next raid |
 | Min object size, Terrain step, Scene: simpler models above N triangles, Scene: memory budget, Foliage LOD | next raid |
 | Shadow proxies cast shadows only, More glowing shaders, Ray tracing in scopes (Off frees its video memory) | next raid |
 | Game diffuse factor at ray hits, Glass opacity from the material, Bounce albedo from linear texture means, Bounce albedo calibration | next map load |

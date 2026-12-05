@@ -63,22 +63,22 @@ ComPtr<ID3D12PipelineState> g_pso;
 ComPtr<ID3D12DescriptorHeap> g_heap;
 UINT g_inc = 0;
 bool g_psoTried = false;
-int  g_mode = -1;                      // debug-rr-scale.txt second line "mean" = footprint mean of the noisy signals
+int  g_mode = -1;                      // 1.5.3: 1 = footprint mean of the noisy GI / AO (default); debug-rr-scale.txt second line "point" = point sample
 float g_fileScale = -1.0f;
 
 float FileScale()
 {
     if (g_fileScale >= 0.0f) return g_fileScale;
-    g_fileScale = 1.0f; g_mode = 0;
+    g_fileScale = 1.0f; g_mode = 1;   // 1.5.3 (RAINSTAB): footprint mean by default (dn_scale.hlsl header)
     const wchar_t* dir = PluginDir(); wchar_t p[MAX_PATH];
     FILE* f = (dir && swprintf(p, MAX_PATH, L"%ls\\debug-rr-scale.txt", dir) > 0) ? _wfopen(p, L"rb") : nullptr;
     if (f) {
         char line[64] = {};
         if (fgets(line, sizeof(line), f)) { const float v = (float)atof(line); if (v >= 0.25f && v <= 1.0f) g_fileScale = v; }
-        if (fgets(line, sizeof(line), f) && !strncmp(line, "mean", 4)) g_mode = 1;
+        if (fgets(line, sizeof(line), f)) { if (!strncmp(line, "mean", 4)) g_mode = 1; else if (!strncmp(line, "point", 5)) g_mode = 0; }
         fclose(f);
     }
-    Log("RR resolution: file scale %.3f%s%s", (double)g_fileScale, g_mode ? ", noisy signals: footprint mean" : ", noisy signals: point sample",
+    Log("RR resolution: file scale %.3f%s%s", (double)g_fileScale, g_mode ? ", noisy GI / AO: footprint mean, reflections: footprint mean" : ", noisy GI / AO: point sample, reflections: footprint mean",
         f ? " (debug-rr-scale.txt)" : " (no debug-rr-scale.txt)");
     return g_fileScale;
 }

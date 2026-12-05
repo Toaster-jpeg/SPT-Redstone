@@ -160,6 +160,7 @@ namespace ToastRT
             try { if (_rc != null) _rc.DetachAll(); } catch (Exception) { }
             try { RtAmbient.Release(); } catch (Exception) { }
             try { RtReflections.Reset(); } catch (Exception) { }   // the game's SSR back, the next raid's cube found again
+            try { RtSsao.Restore("ray tracing off"); } catch (Exception) { }   // 1.5.3: the game's SSAO back
             try { RtShafts.Reset(); } catch (Exception) { }        // every game volumetric draw is the game's again
             try { RtScope.Detach(); } catch (Exception) { }        // the scope's buffers off, its ambient zeroing undone
             Drawing = false;
@@ -245,6 +246,10 @@ namespace ToastRT
             RtSunPbr.EnsureWrap(w, h);                 // 1.5: RT_SHARED_SUN_MASK when prepared with it
             _rc.Ready = true;
             WhyNot = "";
+            // 1.5.3: the game's SSAO off while RT GI + AO draws (Replace game SSAO). Here, after every Pause above: ray tracing that
+            // has not drawn yet (raid start, waiting for the render size or resources) never leaves the picture without the game's
+            // SSAO; a short pause mid-raid (a size or preset change) leaves the state as it is (no HBAO on / off for a few frames).
+            RtSsao.Tick(cam, (MainFlags() & RtNative.FfGi) != 0);
             RtClouds.Frame(Sun);                       // 1.4: the sun's cloud cookie -> RT_SHARED_CLOUD + the gCloud rows
             RtReflRough.Frame();                     // 1.5: RT_EXT_REFL_* bits + the TOD fog words
             // (RtFrameExt.Submit: RtCamera.PreRender, right after RtSubmitFrame of the same slot)

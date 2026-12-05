@@ -1,4 +1,4 @@
-SPT-Redstone 1.5.2
+SPT-Redstone 1.5.3
 ==================
 A client mod for SPT 4.1.6 (Escape from Tarkov 0.16.9.5) on AMD Radeon RX 9000 cards:
   - Ray-traced lighting: indirect light, ambient occlusion, sun shadows, reflections,
@@ -10,12 +10,13 @@ A client mod for SPT 4.1.6 (Escape from Tarkov 0.16.9.5) on AMD Radeon RX 9000 c
     lighting look (Game / Balanced / Realistic), sun and surface detail, and weather
     that looks like the sky.
   - AMD FSR 4 upscaling in place of the game's FSR 3, also inside magnified scopes.
-  - AMD FSR frame generation and AMD Anti-Lag 2.
+  - AMD FSR frame generation and AMD Anti-Lag 2 (both on by default).
 
 Requirements
 ------------
-- AMD Radeon RX 9060 XT 16 GB, RX 9070 or RX 9070 XT. Other cards are not supported:
-  the mod switches itself off and the game runs as normal.
+- An AMD Radeon RX 9000 series card: RX 9060 XT 8 GB or 16 GB, RX 9060, RX 9070 GRE,
+  RX 9070 or RX 9070 XT. Other cards are not supported: the mod switches itself off and
+  the game runs as normal.
 - AMD Software: Adrenalin Edition 25.12.1 or newer.
 - Windows 11. The game on DirectX 11 (the default).
 - Microsoft Visual C++ 2015-2022 Redistributable (x64).
@@ -28,9 +29,11 @@ Install
 -------
 1. Close the game.
 2. Extract the zip into your SPT folder (where EscapeFromTarkov.exe is) and overwrite.
-3. Start the game. In Settings > Graphics, pick an "AMD FSR 4" mode.
-4. Ray tracing starts on, at the Medium preset. Frame generation starts off: to use it,
-   press F12 > SPT-Redstone, switch on "Frame generation" and restart the game.
+3. Start the game. If no upscaler is picked in Settings > Graphics, the first start picks
+   "AMD FSR 4" Quality there.
+4. Ray tracing starts on, at the Medium preset (Low on 8 GB cards; higher presets work
+   there at your own risk). Frame generation and Anti-Lag 2 start on. Settings: F12 >
+   SPT-Redstone.
 Updating from 1.0.0 or 1.2.0: close the game, delete the folder BepInEx/plugins/SPT-Redstone/,
 then extract the new zip as above. Your settings file is kept. Settings with new names move over
 by themselves; "Infinite depth", "Reactive mask", "Detailed FSR log" and the full-resolution mode

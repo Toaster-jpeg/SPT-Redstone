@@ -887,7 +887,7 @@ namespace ToastRT
             string vram = VramGuard(ni, _estTriangles + RtTerrain.Triangles, out bool refuse);
             if (refuse) { Fail(vram + " - \"VRAM guard\" is Refuse"); yield break; }
             bool budgetRefuse = false; SceneBudgetReport(ni, _estTriangles + RtTerrain.Triangles, ref budgetRefuse);
-            if (budgetRefuse) { Fail("not enough free video memory on a card under 16 GB"); yield break; }
+            if (budgetRefuse) { Fail("not enough free video memory for ray tracing this raid (card under 16 GB; see the notice)"); yield break; }
             hand.Pause(null); yield return null; hand.Resume();
 
             // the build itself is native: one render event, behind the loading screen when we are in time

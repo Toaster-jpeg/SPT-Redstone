@@ -15,7 +15,7 @@ The game (Escape from Tarkov on Unity 2022.3) renders with Direct3D 11. AMD FSR 
 
 ## Start-up
 
-At game start the plugin checks the graphics card (an AMD Radeon RX 9000 card with 16 GB of video memory). It also checks whether another mod patches the same game functions (see below). Then it starts two modules, FSR and RT, each with its own on / off switch and status.
+At game start the plugin checks the graphics card (an AMD Radeon RX 9000 series card, RDNA 4, by PCI ids or name; any video memory size: a new install starts ray tracing at Medium, or at Low on an 8 GB card). It also checks whether another mod patches the same game functions (see below). Then it starts two modules, FSR and RT, each with its own on / off switch and status.
 
 When ray tracing is on, the plugin loads `ToastRT.dll` by full path. `ToastRT.dll` creates its Direct3D 12 device on the adapter Unity renders on, matched by adapter LUID. It goes through the DirectX Agility SDK device factory (SDK version 616, the `D3D12Core.dll` shipped in `rt/D3D12/`), with the system's Direct3D 12 as fallback. It requires DXR tier 1.1 and Shader Model 6.6. The compute pipelines are created once in the main menu. The shaders ship precompiled: they are compiled to signed DXIL at build time with DXC and embedded in the DLL.
 
@@ -117,7 +117,7 @@ The Graphics menu's "FSR 3.0" row is reused for AMD FSR 4. It stays bound to the
 Frame generation must own the swap chain from the start, and Unity creates its swap chain very early. So frame generation is split in two:
 
 1. **`RedstoneFG.Preloader.dll`** is a BepInEx preloader patcher. BepInEx runs patchers during Mono start-up, before Unity creates its Direct3D 11 device and swap chain. The patcher reads `spt.redstone.cfg` as text. If frame generation and FSR 4 are on, it loads `fg/RedstoneFG.dll` and calls its install function. It skips headless starts (`-batchmode`, `-nographics`). When frame generation is off, nothing is loaded and the game starts as without the mod.
-2. **`RedstoneFG.dll`** first checks the graphics card with the same rule as the plugin (an AMD Radeon RX 9000 card with at least 16 GB of video memory, by PCI ids and DXGI's dedicated video memory). On any other card it installs nothing and the game's own swap chain is used. It checks again on the adapter of the game's Direct3D 11 device when the swap chain is created. It then hooks DXGI's swap chain creation (`CreateSwapChain` and `CreateSwapChainForHwnd`). When the game creates its Direct3D 11 swap chain, it hands back a **proxy swap chain** instead. Behind it is RedstoneFG's own Direct3D 12 device and AMD's frame generation swap chain.
+2. **`RedstoneFG.dll`** first checks the graphics card with the same rule as the plugin (an AMD Radeon RX 9000 series card, by PCI ids or name; since 1.5.3 the preloader always passes the flag that skips its older 16 GB video memory rule). On any other card it installs nothing and the game's own swap chain is used. It checks again on the adapter of the game's Direct3D 11 device when the swap chain is created. It then hooks DXGI's swap chain creation (`CreateSwapChain` and `CreateSwapChainForHwnd`). When the game creates its Direct3D 11 swap chain, it hands back a **proxy swap chain** instead. Behind it is RedstoneFG's own Direct3D 12 device and AMD's frame generation swap chain.
 
 Each Present:
 

@@ -36,8 +36,9 @@ namespace Redstone.FG
 
     public class Al2Module : MonoBehaviour
     {
-        // Off by default: in testing it gave no measurable benefit where the driver already inserts no delay.
-        internal const bool DefaultOn = false;
+        // On by default since 1.5.3 (owner decision, every RDNA 4 card; a new settings file only, a saved value is never changed).
+        // Before: off, as testing gave no measurable benefit where the driver already inserts no delay; it never costs frames.
+        internal const bool DefaultOn = true;
 
         internal static long InputQpc;           // Stopwatch timestamp (= QueryPerformanceCounter) at the input point
         private static bool _ready;
