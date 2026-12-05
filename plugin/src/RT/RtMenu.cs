@@ -69,7 +69,8 @@ namespace ToastRT
         /// The snapshot covers every RT setting except the module status and the automatic render size.
         internal static bool InSnapshot(string section, string key) =>
             section.StartsWith(Redstone.Sections.Rt, StringComparison.Ordinal) && section != Redstone.Sections.Rt + "0. Module" && key != "Last render size (automatic)"
-            && key != RtPresets.AoHbaoMovedKey && key != RtPresets.DefaultsOn14Key;
+            && key != RtPresets.AoHbaoMovedKey && key != RtPresets.DefaultsOn14Key && key != RtPresets.DefaultsOff151Key
+            && key != RtPresets.Defaults152Key;
     }
 
     internal static class RtMenu

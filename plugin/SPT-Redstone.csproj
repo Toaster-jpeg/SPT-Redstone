@@ -11,15 +11,15 @@
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <DebugType>none</DebugType>
     <Deterministic>true</Deterministic>
-    <Version>1.5.0</Version>
-    <AssemblyVersion>1.5.0.0</AssemblyVersion>
-    <FileVersion>1.5.0.0</FileVersion>
-    <InformationalVersion>1.5.0</InformationalVersion>
+    <Version>1.5.2</Version>
+    <AssemblyVersion>1.5.2.0</AssemblyVersion>
+    <FileVersion>1.5.2.0</FileVersion>
+    <InformationalVersion>1.5.2</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>SPT-Redstone</Product>
     <Authors>Toaster-jpeg</Authors>
     <Copyright>Copyright (C) 2026 Toaster-jpeg. Licence: GPL-3.0.</Copyright>
-    <Description>SPT-Redstone 1.5.0: ray-traced lighting with AMD FSR Ray Regeneration, AMD FSR 4 upscaling and frame generation for AMD Radeon RX 9000 cards with 16 GB</Description>
+    <Description>SPT-Redstone 1.5.2: ray-traced lighting with AMD FSR Ray Regeneration, AMD FSR 4 upscaling and frame generation for AMD Radeon RX 9000 cards with 16 GB</Description>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>

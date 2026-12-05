@@ -47,10 +47,16 @@ float RtReflOcc2(float intensity, float occ) { return (intensity == 1.0 && occ <
 #define RT_REFL_SSR_PR1 0.45
 #define RT_REFL_METAL0  0.40
 #define RT_REFL_METAL1  0.65
+// DENOISE (1.5.1, owner 2026-12-05, the "blue speckles"): in DRY weather smooth dielectrics follow the game's own strength too
+// (dry road / concrete stains with perceptual roughness < 0.25 reflected the sky at the SSR strength, 5x the game's: blue-white
+// blotches, strongest in shade). Rain = the fade band gRefl.z (C# FadeWidthNow = 0.1 + 0.1 x rain): wet from rain 0.02 on,
+// full from 0.04, the same moment the game's wetting starts; puddles and wet surfaces then keep the player's SSR strength as
+// before. Metals keep the SSR strength in any weather (their reflection is their colour).
 float RtReflRoughShare(float pr, float3 f0)
 {
     const float m = max(f0.r, max(f0.g, f0.b));
-    return smoothstep(RT_REFL_SSR_PR0, RT_REFL_SSR_PR1, pr) * (1.0 - smoothstep(RT_REFL_METAL0, RT_REFL_METAL1, m));
+    const float wet = saturate((gRefl.z - 0.1) * 50.0 - 0.5);
+    return lerp(1.0, smoothstep(RT_REFL_SSR_PR0, RT_REFL_SSR_PR1, pr), wet) * (1.0 - smoothstep(RT_REFL_METAL0, RT_REFL_METAL1, m));
 }
 float RtReflOurScale(float gameI, float ourI, float occ, float r)
 {

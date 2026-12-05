@@ -451,12 +451,22 @@ bool BuildPlan(const SceneLists& L, Plan& P, Skips& S)
         else { matBase = fallbackBase; fallbackUsed = true; ++S.instFallbackMaterial; }
         if ((in.mask & 0xFFu) == 0) ++S.instZeroMask;
         if (P.soRows) {   // 1.4 shadow-only rows: an instance whose every row has RT_MAT_SHADOW_ONLY becomes non-opaque in the TLAS
-            uint32_t so = 0;
+            uint32_t so = 0, soSolid = 0;
             if (matBase != fallbackBase)
-                for (uint32_t k = 0; k < mp.geomCount; ++k) so += (L.mats[matBase + k].flags & RT_MAT_SHADOW_ONLY) ? 1u : 0u;
+                for (uint32_t k = 0; k < mp.geomCount; ++k) {
+                    const uint32_t fl = L.mats[matBase + k].flags;
+                    if (!(fl & RT_MAT_SHADOW_ONLY)) continue;
+                    ++so;
+                    if (((fl & RT_MAT_OPACITY_MASK) >> RT_MAT_OPACITY_SHIFT) == 0u) ++soSolid;   // opaque row: a = -1
+                }
             if (P.instShadowOnly.size() < P.instRecs.size()) P.instShadowOnly.resize(P.instRecs.size(), 0);
             P.instShadowOnly.push_back(so != 0 && so == mp.geomCount ? 1 : 0);
-            if (so == mp.geomCount && so != 0) { ++P.soInstances; P.soMaskOr |= in.mask & 0xFFu; } else if (so) ++P.soMixed;
+            // BUSHSUN (1.5.2): the mask OR (extFlags.x bits 24..31) names the instance-mask bits whose non-opaque candidates a
+            // leaf-culling sun / light-shadow ray must still walk (Rays.hlsli RtTraceBlockedMask / RtTraceBlockedSolid second
+            // pass). Those rays commit only OPAQUE shadow-only rows (RtShadowOnlySolid); an alpha-tested shadow-only row never
+            // commits there. So only instances with an opaque shadow-only row contribute: on Customs 855 alpha-tested proxies
+            // (grates, the game's SHADOW meshes) sit in RT_MASK_FOLIAGE and made every sun-at-hit ray walk every leaf card.
+            if (so == mp.geomCount && so != 0) { ++P.soInstances; if (soSolid) P.soMaskOr |= in.mask & 0xFFu; } else if (so) ++P.soMixed;
         }
         P.instRecs.push_back(InstRec{mp.geomBase, matBase, in.flags, in.mask});
         P.instSrc.push_back(ii);
@@ -996,7 +1006,8 @@ bool BuildTlasAndTables(Build& B)
     }
     if (B.P.soRows)   // 1.4 shadow-only rows (RT_MAT_SHADOW_ONLY)
         Log("scene: shadow-only rows %u (%u of them glass rows, the flag wins), instances made non-opaque %u, instances with only some "
-            "rows flagged (left opaque: those rows act as ordinary rows) %u", B.P.soRows, B.P.soGlassRows, B.P.soInstances, B.P.soMixed);
+            "rows flagged (left opaque: those rows act as ordinary rows) %u; masks with opaque shadow-only rows 0x%02X (the leaf-culling sun walk)",
+            B.P.soRows, B.P.soGlassRows, B.P.soInstances, B.P.soMixed, B.P.soMaskOr);
     // tables
     if (!UploadNew(B, g_scene.instances, B.P.instRecs.data(), B.P.instRecs.size() * sizeof(InstRec), "ToastRT scene instances")) return false;
     if (!UploadNew(B, g_scene.geometries, B.P.geomRecs.data(), B.P.geomRecs.size() * sizeof(GeomRec), "ToastRT scene geometries")) return false;

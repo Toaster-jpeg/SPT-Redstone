@@ -166,9 +166,9 @@ namespace ToastRT
                 {
                     var nv = EFT.CameraControl.CameraManager.Instance.NightVision;
                     if (nv != null && nv.On) return false;
+                    // the FPS camera's thermal view: enabled AND On (EnvironmentManager.IsMainThermalVisionOn reads On only)
+                    if (RtScope.ThermalOn(EFT.CameraControl.CameraManager.Instance.ThermalVision)) return false;
                 }
-                EFT.EnvironmentEffect.EnvironmentManager em = EFT.EnvironmentEffect.EnvironmentManager.Instance;
-                if (em != null && em.IsMainThermalVisionOn) return false;
                 return true;
             }
             catch (Exception) { return false; }

@@ -295,7 +295,8 @@ bool RtTraceBlockedSolid(RayDesc ray, uint kind)
 }
 
 // Does any glass instance (RT_MASK_GLASS only) lie on the segment? Every glass triangle counts, both faces
-// (FORCE_OPAQUE: no stochastic glass test). Debug view 42 only (MatView.hlsli RtMatGlassInFront); no picture kernel calls it.
+// (FORCE_OPAQUE: no stochastic glass test). Debug view 42 (MatView.hlsli RtMatGlassInFront) and, since 1.5.1, CSSunApplySelect
+// inside its band only (glass between the pixel and the sun keeps the game's mask).
 bool RtTraceGlassOnly(RayDesc ray)
 {
     RayQuery<RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES | RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> q;

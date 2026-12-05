@@ -66,9 +66,12 @@ namespace ToastRT
                 "and players keep their look. Off = the game's sun, Half = in between, Full = physically based. About 0.1-0.2 ms. " +
                 "Quality preset: Off at Low, Half above.",
                 null, new Redstone.ConfigurationManagerAttributes { Order = 280 }));
+            // 1.5.1 had it off by default (it darkened sunlit foliage and ground; RtPresets.DefaultsOff151). 1.5.2: fixed (SUNSHADE: trees
+            // and grass keep the game's sun shading), on by default again; a file that the 1.5.1 switch had turned off is switched back
+            // on once (RtPresets.Defaults152)
             Linear = c.Bind(s, "Sun detail: real sun shading", true, D(
                 "Part of \"Sun and surface detail\": the sun lights surfaces as real light does (soft roll-off on round forms instead " +
-                "of the game's hard edge). Off = the game's sun shading.", null, 279, true));
+                "of the game's hard edge). Sunlit trees and grass look as in the game. Off = the game's sun shading.", null, 279, true));
             Sheen = c.Bind(s, "Sun detail: surface sheen", true, D(
                 "Part of \"Sun and surface detail\": every non-metal reflects at least a little (2 %), so dark walls and props get " +
                 "the faint sheen real surfaces have instead of looking ink-black. Not on players.", null, 278, true));

@@ -214,7 +214,7 @@ Sun and surface detail (the parts of "Sun and surface detail"):
 
 | cfg key | Default | Range | What it does |
 |---|---|---|---|
-| Sun detail: real sun shading | on | on / off | Sunlight rolls off softly on round forms instead of the game's hard edge. Off = the game's sun shading. |
+| Sun detail: real sun shading | on | on / off | Sunlight rolls off softly on round forms instead of the game's hard edge. Sunlit trees and grass look as in the game. (Off by default in 1.5.1 only, while it made sunlit leaves and ground darker; fixed in 1.5.2.) Off = the game's sun shading. |
 | Sun detail: surface sheen | on | on / off | Every non-metal reflects at least a little (2 %), so dark walls and props get the faint sheen real surfaces have instead of looking ink-black. Not on players. |
 | Sun detail: leaves glow against the sun | on | on / off | Leaves and grass between you and a low sun glow green-yellow, as sunlight shines through thin leaves. Not on players. Costs a little in forests. |
 | Sun detail: leaf glow strength | 0.6 | 0 to 1 | How much sunlight passes through leaves at Full (Half uses half of it). 0.6 = like thin real leaves. |
@@ -450,7 +450,7 @@ Advanced only. Section `[RT: 3. Sun]`.
 | Cloud shadows in ray tracing | Cloud shadows in ray tracing | on | on / off | | Moving cloud shadows also darken the ray-traced bounce light and sun shafts, as they darken the game's own sunlight. Very small cost. |
 | Cloud shadow strength | Cloud shadow strength | 1 | 0 to 1 | | How dark cloud shadows are in the ray-traced light (1 = as dark as the game's own, 0 = none). No cost. |
 | Winter snow sees ray-traced sun shadows | Winter snow sees ray-traced sun shadows | on | on / off | | The snow's glitter is hidden in shade; on = also in the shade that only ray tracing draws. Winter maps only. No cost. |
-| Ray-traced shadow edges | Ray-traced shadow edges | on | on / off | | Sun shadows get the ray-traced edge: sharp where an object touches the ground, softer further from it, without the game's blurry rim and blocky far shadows. Player, leaf and grass shadows stay the game's. Off = the game's edge. |
+| Ray-traced shadow edges | Ray-traced shadow edges | off | on / off | | Off by default since 1.5.2: it can draw bright halos or strips where the game's shadow comes from trees, bushes or glass, and make tree shadows flicker. On = sun shadows get the ray-traced edge: sharp where an object touches the ground, softer further from it, without the game's blurry rim. Off = the game's edge. |
 | Sun size follows haze | Sun size follows haze | on | on / off | | In haze and fog the sun's shadows get softer, as in real fog; clear days stay crisp. Off = always "Sun angular radius". |
 | Hazy sun radius (deg) | Hazy sun radius (deg) | 1.5 | 0.27 to 3 | | How big the sun gets in thick haze (with "Sun size follows haze"). Bigger = softer shadows in fog. |
 | Edge blur of the game (texels) | Edge blur of the game (texels) | 3 | 1 to 8 | | For testing. How far the game's own shadow blur reaches. Leave at 3. |

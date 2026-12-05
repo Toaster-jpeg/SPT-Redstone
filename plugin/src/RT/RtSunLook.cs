@@ -1,4 +1,6 @@
-// RtSunLook.cs - (since 1.5) two sun-shadow look settings, both on by default.
+// RtSunLook.cs - (since 1.5) two sun-shadow look settings. "Sun size follows haze" is on by default; "Ray-traced shadow edges"
+//   is off by default since 1.5.2 (it drew bright halos and strips where the game's shadow comes from trees, bushes or glass and
+//   made tree shadows flicker; owner 2026-12-05); a saved on is switched off once (RtPresets.Defaults152). The code stays for now.
 //
 // "Ray-traced shadow edges lead": the frame's knobs.z becomes RT_SUNAPPLY_SELECT (3) with the game's shadow-blur model in
 //   bits 4..31 (ToastRT.h RT_SUNAPPLY_SELECT). The DLL's CSSunApplySelect then writes the SunApply texture so that the same
@@ -50,9 +52,10 @@ namespace ToastRT
         {
             int o = 470;
             ConfigDescription D(string t, AcceptableValueBase r = null) => new ConfigDescription(t, r, new Redstone.ConfigurationManagerAttributes { Order = o-- });
-            EdgesLead = c.Bind(RtConfig.S3, "Ray-traced shadow edges", true, D(
-                "On = sun shadows get the ray-traced edge: sharp where an object touches the ground, softer further from it, without the " +
-                "game's blurry rim and blocky far shadows. Player, leaf and grass shadows stay the game's. Off = the game's edge."));
+            EdgesLead = c.Bind(RtConfig.S3, "Ray-traced shadow edges", false, D(
+                "Off by default: it can draw bright halos or strips where the game's shadow comes from trees, bushes or glass, and " +
+                "make tree shadows flicker. On = sun shadows get the ray-traced edge: sharp where an object touches the ground, softer " +
+                "further from it, without the game's blurry rim. Off = the game's edge."));
             SizeFollowsHaze = c.Bind(RtConfig.S3, "Sun size follows haze", true, D(
                 "On = in haze and fog the sun's shadows get softer, as in real fog; clear days stay crisp. Off = always the size below."));
             HazyRadiusDeg = c.Bind(RtConfig.S3, "Hazy sun radius (deg)", 1.5f, D(
@@ -77,7 +80,7 @@ namespace ToastRT
         {
             int m = BlitMode();
             int setting = Mathf.Clamp(RtFrame.I(RtConfig.SunApplyMode, 1), 0, 3);
-            if (m != 1 || cam == null || _edgesFailed || !(RtFrame.B(EdgesLead, true) || setting == 3)) return (uint)m;
+            if (m != 1 || cam == null || _edgesFailed || !(RtFrame.B(EdgesLead, false) || setting == 3)) return (uint)m;
             try
             {
                 if (!BlitProbeOk()) return (uint)m;

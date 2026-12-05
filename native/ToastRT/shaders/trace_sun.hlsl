@@ -5,7 +5,7 @@
 // Dispatch W x H (8x8 groups), list A after CSPrepare. One closest-hit ray per pixel towards a point uniformly sampled in
 // the sun's cone (angular radius gSunDir.w = the value native passes to RR as angularRadius). Output SunNoisyOut (R16_FLOAT):
 //   blocker hit distance in metres (RR estimates the penumbra from it), RT_FP16_MAX = lit (miss, sky, light off),
-//   0 = surface faces away from the sun (N.L <= 0: fully shadowed).
+//   0 = surface faces away from the sun (N.L <= 0: fully shadowed); 1.5.1: foliage back faces RT_FP16_MAX (see CSTraceSun).
 // White noise per pixel/frame (RtRngInit stream 1), no reuse across pixels or frames (RR expects uncorrelated samples).
 // Reads only the raw inputs (InDepth, InGBuffer2), so it does not depend on CSPrepare's guides.
 // Ray statistics go to u10 (Bindings.hlsli RT_STAT_SUN_*), one atomic per counter per wave.
@@ -46,7 +46,15 @@ void CSTraceSun(uint3 id : SV_DispatchThreadID, uint3 gid : SV_GroupID)
         const float3 sunDir = gSunDir.xyz;
         if (dot(n, sunDir) <= 0.0)
         {
-            result = 0.0;                                         // self-shadowed: blocker at 0 m
+            // DENOISE (1.5.1): back-facing FOLIAGE (leaf cards, grass blades: mixed normals at pixel scale) is written lit.
+            // A 0 there is not a shadow our rays found, and RR's spatial filter spread it into the neighbouring sun-facing
+            // leaves (dark speckles on lit crowns in debug view 6; re-blurred every frame while running = tree flicker; the
+            // SUNSTEP reset-frame dip is the same mechanism). The game's own sun term is N.L-limited there anyway, and
+            // CSSunFoliage traces the leaf's sun side itself. Only with RT_EXT_SUNPBR (this frame's GBuffer1 is current:
+            // the class needs F0 / smoothness); solid back faces keep 0.
+            const float stc = (RtSunPbrF0() > 0.0 || RtSunPbrFol() > 0.0) ? StencilMask[px] : 0.0;   // t26 is this frame's then
+            const bool fol = RtExt(RT_EXT_SUNPBR) && RtIsFoliageClass(RtMatClassOf(InGBuffer0[px], InGBuffer1[px], InGBuffer2[px].xyz, stc));
+            result = fol ? RT_FP16_MAX : 0.0;                     // self-shadowed: blocker at 0 m
             stBack = 1u;
         }
         else

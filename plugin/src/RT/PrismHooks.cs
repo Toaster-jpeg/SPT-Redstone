@@ -234,10 +234,8 @@ namespace ToastRT
             var cm = EFT.CameraControl.CameraManager.Instance;
             var nv = cm.NightVision;
             if (nv != null && nv.On) return WhyNvg;
-            var tv = cm.ThermalVision;
-            if (tv != null && tv.On) return WhyThermal;
-            var em = EFT.EnvironmentEffect.EnvironmentManager.Instance;
-            if (em != null && em.IsMainThermalVisionOn) return WhyThermal;
+            // (EnvironmentManager.IsMainThermalVisionOn reads the same component's On only, without the enabled test)
+            if (RtScope.ThermalOn(cm.ThermalVision)) return WhyThermal;
             return null;
         }
 

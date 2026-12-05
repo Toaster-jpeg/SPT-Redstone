@@ -150,6 +150,8 @@ namespace Redstone
             new Row(Rt5, "Last render size (automatic)", "Last picture size", Internal),
             new Row(Rt5, ToastRT.RtPresets.AoHbaoMovedKey, "AO with game SSAO moved to 0.5", Internal),
             new Row(Rt5, ToastRT.RtPresets.DefaultsOn14Key, "1.4 settings switched on", Internal),
+            new Row(Rt5, ToastRT.RtPresets.DefaultsOff151Key, "1.5.1 settings switched", Internal),
+            new Row(Rt5, ToastRT.RtPresets.Defaults152Key, "1.5.2 settings switched", Internal),
             new Row(Sections.Rt + "6. Lamps", "Lamp max radiance", "Lamp brightness limit", null),
             new Row(Sections.Rt + "7. Foliage", "Terrain trees", "Unused (terrain trees)", null),
             new Row(Sections.Rt + "7. Foliage", "GI leaf range (m)", "Bounce light leaf range (m)", null),

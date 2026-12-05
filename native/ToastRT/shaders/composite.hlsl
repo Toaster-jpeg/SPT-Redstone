@@ -80,7 +80,7 @@ void CSSunApply(uint3 id : SV_DispatchThreadID)
 // halo. Here the blit (same UI/Default material, premultiplied) gives   mask = v * lerp(G, 1, s):
 //   s = 1 next to our shadow (the game's static halo is replaced by ours), s = 0 elsewhere (= MULTIPLY: characters, leaves,
 //   grass and every other caster that is not in our sun rays keep the game's shadow). s = 0 is MULTIPLY bit for bit.
-// Seeds: sun-facing pixels our rays see blocked (v < 0.5 after "Sun shadow strength"; back faces, noisy hit distance 0, are
+// Seeds: sun-facing pixels our rays see blocked (raw visibility < 0.5 at any "Sun shadow strength"; back faces, noisy hit distance 0, are
 // not seeds: their G does not matter and character back sides must not pull the select over their own shadows; character and
 // hands pixels (t26 >= 0.25) are no seeds either: the denoiser bleeds a character's dark side into its lit side, and those pixels
 // would pull the select over the character's own ground shadow. Characters are not in our sun rays anyway).
@@ -134,8 +134,11 @@ void CSSunApplySelect(uint3 gtid : SV_GroupThreadID, uint3 gid : SV_GroupID, uin
     const bool  noDn  = RtHas(RT_CF_NO_DENOISER);
     const bool  stc   = RtExt(RT_EXT_STENCIL_FP_MOTION);                      // the 1.4 stencil copy was written this frame
     const bool  frameOn = RtHas(RT_CF_SUN) && gSunColor.w > 0.5;               // uniform
-    const bool  sel   = frameOn && band > 0u && k > 0.0 && str > 0.5;         // uniform: str <= 0.5 -> v >= 0.5, no seed
-    const float thr   = 1.0 - 0.5 / max(str, 1.0e-3);                         // raw visibility with v < 0.5
+    // DENOISE (1.5.1): seeds are raw visibility < 0.5 at every strength, and the select's weight scales with the strength
+    // (below). Before, seeds were "v < 0.5 after the strength", so the select switched on in one step at strength 0.5: at 0.50
+    // the game's whole shadow next to our blockers was replaced by our half-strength one (shadows suddenly ~50 % lighter).
+    const bool  sel   = frameOn && band > 0u && k > 0.0 && str > 0.0;         // uniform
+    const float thr   = 0.5;                                                  // raw visibility < 0.5 (= the old seed at strength 1)
 
     if (gi < RT_SUNSEL_SPAN) { gSunSelLo[gi] = 0u; gSunSelHi[gi] = 0u; }
     if (gi == 0u) gSunSelAny = 0u;
@@ -185,7 +188,8 @@ void CSSunApplySelect(uint3 gtid : SV_GroupThreadID, uint3 gid : SV_GroupID, uin
         float4 o = float4(0.0, 0.0, 0.0, 0.0);                                  // neutral
         if (active)
         {
-            const float v = lerp(1.0, RtSunVisibility(px), str);
+            const float vis = RtSunVisibility(px);
+            const float v = lerp(1.0, vis, str);
             float s = 0.0;
             if (seeds)
             {
@@ -206,8 +210,28 @@ void CSSunApplySelect(uint3 gtid : SV_GroupThreadID, uint3 gid : SV_GroupID, uin
                     const float rh = k * (z < f0 ? f0 : 3.0 * z) / z / nl;
                     s = d < rh ? saturate((float(band) - d) / max(rh - d, 1.0e-3)) : saturate(1.0 - (d - rh) * 0.5);
                     if (sdist > 0.0) s *= saturate((sdist - z) / (0.1 * sdist));
+                    // DENOISE (1.5.1, owner: glass-block walls): our sun rays pass every glass instance (RT_MASK_GLASS is not in
+                    // the sun mask), while the game's shadow map draws glass blocks as an alpha-tested caster (round light spots).
+                    // Next to a window's frame shadow the select would erase that pattern in straight bands. A pixel whose path to
+                    // the sun crosses glass keeps the game's mask (s = 0 = MULTIPLY). One glass-only ray, only inside the band and
+                    // only on pixels our rays see lit (vis < 0.5: v ~ 0 there, the mask is ~0 whatever s is).
+                    if (s > 0.0 && vis >= 0.5)
+                    {
+                        const float3 P = RtWorldPos(RtViewPos(px, InDepth[px]));
+                        const float3 ng = dot(n, n) > 1.0e-6 ? normalize(n) : gSunDir.xyz;
+                        RayDesc gr;
+                        gr.Origin    = RtRayOrigin(P, ng, length(P - gCameraPos.xyz));
+                        gr.Direction = gSunDir.xyz;
+                        gr.TMin      = gSun.z;
+                        gr.TMax      = gTrace.y;
+                        if (RtTraceGlassOnly(gr)) s = 0.0;
+                    }
                 }
             }
+            // DENOISE (1.5.1): strength t blends the final masks, mask = lerp(G, vis lerp(G, 1, s), t) = v lerp(G, 1, s'),
+            // s' = t s vis / v (v = lerp(1, vis, t) >= 1 - t > 0 for t < 1): t = 1 is the select unchanged (bit for bit), t -> 0
+            // the game's mask, and where both shadows agree (G = vis = 0) the result stays 0 at every t.
+            if (str < 1.0) s *= str * vis / max(v, 1.0e-6);
             const float a = 1.0 - (1.0 - s) * v;                               // s = 0: (0, 0, 0, 1 - v) = MULTIPLY
             const float c = a > 1.0e-4 ? s * v / a : 0.0;
             o = float4(c, c, c, a);

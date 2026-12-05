@@ -194,7 +194,7 @@ namespace ToastRT
         private static bool ThermalOn(Camera cam)
         {
             if (!ReferenceEquals(cam, _thermalCam)) { _thermalCam = cam; _thermal = cam != null ? cam.GetComponent<ThermalVision>() : null; }
-            return _thermal != null && _thermal.On && _thermal.isActiveAndEnabled;
+            return RtScope.ThermalOn(_thermal);
         }
 
         private static bool Make(ref RenderTexture rt, ref IntPtr ptr, int w, int h, bool randomWrite, string name, ref bool changed)

@@ -127,7 +127,7 @@ namespace ToastRT
                 Redstone.Notices.Once("rt.pause.ssaa", Supersampling);
                 return WhySupersampling;
             }
-            if (_thermal != null && _thermal.On && _thermal.isActiveAndEnabled && (ThermalPause == null || ThermalPause.Value))
+            if (RtScope.ThermalOn(_thermal) && (ThermalPause == null || ThermalPause.Value))
             {
                 Redstone.Notices.Once("rt.pause.thermal", Thermal);
                 if (!_thermalSaid)

@@ -110,6 +110,8 @@ uint RtMatClassOf(float4 gb0, float4 gb1, float3 gb2, float stencil)
     return RT_MATC_OTHER;
 }
 
+bool RtIsFoliageClass(uint c) { return c == RT_MATC_TREE || c == RT_MATC_GRASS; }   // DENOISE 1.5.1 (trace_sun.hlsl)
+
 float3 RtMatClassColour(uint c)
 {
     switch (c)

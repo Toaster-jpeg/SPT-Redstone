@@ -10,27 +10,34 @@
 //   y, z, w: asuint(the game's _LightColor r, g, b) = sun.color x sun.intensity as the light pass multiplies it (gamma project)
 // Native zeroes s and k without this frame's mask copy (RT_FF_SUN_MASK + RT_SHARED_SUN_MASK) and zeroes F0 and k without this
 // frame's character stencil (RT_FF_STENCIL + RT_SHARED_STENCIL), so t26 / t28 are only read when they hold this frame's data.
-// RT_EXT_SUNPBR_FD (0x1000): B_pbr divides the game's baked view rim ("fd": albedo x (1 + 0.7 f), f =
+// RT_EXT_SUNPBR_FD (0x1000): the re-shade divides the game's baked view rim ("fd": albedo x (1 + 0.7 f), f =
 // 0.5 (1 - N.V)^2, the median p0 material) out of the albedo of p0 pixels (GB0.a = 1). Default off ("fd" kept).
 //
 // Sun re-shade. The game adds its sun in the frame's gamma space (Hidden/Internal-DeferredShadingEFT pass 0,
-// DIRECTIONAL SHADOWS_SCREEN, blob e0098, ported instruction by instruction in RtSunGameTerm):
-//   B_game = atten x _LightColor x [ albedo_g x N.L x Disney(fd90 = 0.5 + 2 L.H^2 pr) + Schlick(F0_g, L.H) x
-//            sqrt(max(1e-4, Vis_SmithJointApprox x D_GGX x pi)) x N.L x (F0_g != 0) ]
+// DIRECTIONAL SHADOWS_SCREEN, blob e0098, ported instruction by instruction in RtSunGameParts; SUNSHADE verified it against the
+// game's own light on captures: shadow-edge pairs give actual / ported 0.987 terrain, 0.989 props, tests/sunshade):
+//   B_game = atten x _LightColor x [ albedo_g x N.L x fdv x fdl + Schlick(F0_g, L.H) x sqrt(max(1e-4, Vis x D_GGX x pi)) x N.L ]
+//   fdv = 1 + (fd90 - 1)(1 - N.V)^5, fdl = 1 + (fd90 - 1)(1 - N.L)^5, fd90 = 0.5 + 2 L.H^2 pr (Disney), spec 0 when F0_g = 0
 // with atten = the sun's final screen-space mask (the game's PCF mask x our ray-traced visibility: C# copies it at the end of
 // E2 into RT_SHARED_SUN_MASK, t28) x the cloud cookie (Unity DIRECTIONAL_COOKIE: the game's sun carries the cloud cookie,
-// Clouds.hlsli; raw cookie, no strength). The re-shade replaces it by a linear term and blends in the frame's space:
-//   c_lin = G( Gi(max(c - B_game, 0)) + B_pbr ),   out = c + s (c_lin - c)     (G = RtLinearToGamma, Gi its inverse)
-//   B_pbr = atten x sunLin x [ albedo_lin x kd x N.L + pi D_GGX Vis_SmithHeightCorrelated F_Schlick(F0', L.H) N.L x
-//           (1 + F0' (1 / Ess - 1)) ]      (Lambert; GGX of Heitz 2014; multiscatter of Turquin 2019 with Refl.hlsli's Ess fit)
-//   kd = 1 - W(F0', pr, N.V) (W = RtReflDfgWeight, the lobe's directional albedo: spec + diffuse <= 1), kd = 1 without specular.
-// So N.L = 0.5 shows 0.73 of the full value instead of 0.5 (s = 1), a fully lit facing surface keeps the game's value, and every
-// pixel the mask leaves dark (shadow, back face) is not touched at all (readability: shadows unchanged by construction).
-// sunLin = gSunColor.rgb (C#: (color x intensity).linear). Roughness alpha = max(pr^2, 0.002) as the game.
-//
+// Clouds.hlsli; raw cookie, no strength).
+// SUNSHADE (1.5.2): only the diffuse lobe's N.L roll-off changes; the game's specular lobe is kept (on terrain and trees the
+// gamma-space rough highlight is 30-41 % of the whole sun term: the 1.5.0 linear GGX replacement dropped it, -14 % ground,
+// -11 % crowns). Per pixel, Y = albedo_g x fdv x _LightColor is the game's diffuse at facing incidence; the new diffuse scales
+// that light by x = N.L x fdl in linear light, then the term is swapped in the frame's own (gamma) space:
+//   D_new = atten x max( G( Gi(Y) x x ), Y x x )    (G = RtLinearToGamma, Gi its exact inverse RtLinGammaInv; the max only acts
+//                                                    in Unity's curve's toe, below 0.00083 linear)
+//   out   = c + s ( D_new + S(F0_g') - B_game )      (S = the game's specular lobe; F0_g' = the F0 floor below, gamma)
+// So x = 1 (a surface facing the sun) keeps the game's value exactly, N.L = 0.5 shows ~0.73 instead of 0.5 (s = 1), D_new >= the
+// game's diffuse everywhere (G is concave): the re-shade never darkens, and every pixel the mask leaves dark (shadow, back face) is
+// not touched at all (readability: shadows unchanged by construction; the delta scales with the mask like the game's term).
+// Foliage (RtMatClassOf tree / grass) keeps the game's diffuse: leaf-card and crown normals are not surface curvature, and the
+// owner measured flatter crowns with the roll-off on them; only its F0 floor (none: trees store 0.04, grass 0) could change it.
+// RT_EXT_SUNPBR_FD: Y uses albedo_g / (1 + 0.35 (1 - N.V)^2) on p0 pixels (the median baked view rim divided out).
 // F0 floor (composite-only): F0' = lerp(F0, max(F0, 0.02), strength) for pixels that have specular (GB1.rgb != 0:
-// grass, p0 cut-outs keep none) and are not characters / hands (t26 >= 0.25). Used by B_pbr's specular and by our reflection
-// weight (Refl.hlsli RtReflDeltaPbr); the game's own terms are still subtracted with the stored F0.
+// grass, p0 cut-outs keep none) and are not characters / hands (t26 >= 0.25). Used by the new specular lobe (the game's own
+// formula with F0_g' = sRGB(F0')) and by our reflection weight (Refl.hlsli RtReflDeltaPbr); the game's own terms are still
+// subtracted with the stored F0.
 //
 // Foliage transmission: foliage (RtMatClassOf: grass, SpeedTree) seen from its shadow side (N.L < 0, N
 // turned to face the camera) transmits the sun:
@@ -65,8 +72,11 @@ float RtSunPbrCookie(float3 wpos)
     return have ? saturate(RtCloudCookie(wpos)) : 1.0;
 }
 
-// The game's sun term (frame space), e0098: albedoG / f0G = the stored (gamma) values, la = atten x _LightColor.
-float3 RtSunGameTerm(float3 albedoG, float3 f0G, float smooth, float3 n, float3 V, float3 L, float3 la)
+// The game's sun term (frame space), e0098, split in its lobes: albedoG / f0G = the stored (gamma) values, la = atten x _LightColor.
+// d = albedo_g x la x fdv x (N.L fdl) (the diffuse lobe), sp = the specular lobe, y = albedo_g x la x fdv (the diffuse at facing
+// incidence), x = N.L x fdl (its N.L factor): d = y x x.
+struct RtSunGame { float3 d; float3 sp; float3 y; float x; };
+RtSunGame RtSunGameParts(float3 albedoG, float3 f0G, float smooth, float3 n, float3 V, float3 L, float3 la)
 {
     float3 H = V + L; H *= rsqrt(max(dot(H, H), 1.0e-3));
     const float nh = saturate(dot(n, H)), lh = saturate(dot(L, H));
@@ -80,34 +90,13 @@ float3 RtSunGameTerm(float3 albedoG, float3 f0G, float smooth, float3 n, float3 
     const float f5 = pow(1.0 - lh, 5.0);
     const float3 F = (1.0 - f0G) * f5 + f0G;
     const float fd90m1 = 2.0 * lh * lh * pr - 0.5;
-    const float diff = nl * (fd90m1 * pow(1.0 - nv, 5.0) + 1.0) * (fd90m1 * pow(1.0 - nl, 5.0) + 1.0);
-    return min(max(albedoG, 0.0), 1.0) * (diff * la) + F * (spec * la);
+    RtSunGame g;
+    g.y  = min(max(albedoG, 0.0), 1.0) * la * (fd90m1 * pow(1.0 - nv, 5.0) + 1.0);
+    g.x  = nl * (fd90m1 * pow(1.0 - nl, 5.0) + 1.0);
+    g.d  = g.y * g.x;
+    g.sp = F * (spec * la);
+    return g;
 }
-
-// Our linear sun term (linear units, the game's convention: a facing white Lambert surface = E). E = atten x sunLin.
-float3 RtSunPbrTerm(float3 albedoL, float3 f0L, float smooth, float3 n, float3 V, float3 L, float3 E)
-{
-    const float nl = saturate(dot(n, L));
-    if (nl <= 0.0) return 0.0;
-    const bool specOn = max(f0L.r, max(f0L.g, f0L.b)) > 0.0;
-    float3 kd = 1.0, spec = 0.0;
-    if (specOn)
-    {
-        float3 H = V + L; H *= rsqrt(max(dot(H, H), 1.0e-6));
-        const float nv = clamp(abs(dot(n, V)), 1.0e-4, 1.0), nh = saturate(dot(n, H)), lh = saturate(dot(L, H));
-        const float pr = 1.0 - smooth, a = max(pr * pr, 0.002), a2 = a * a;
-        const float d = (nh * a2 - nh) * nh + 1.0;
-        const float D = a2 / (3.14159265 * d * d + 1.0e-7);
-        const float vis = 0.5 / max(nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2), 1.0e-6);
-        const float3 F = f0L + (1.0 - f0L) * pow(1.0 - lh, 5.0);
-        const float ess = RtReflDfg(pr, nv).x;
-        spec = F * (3.14159265 * D * vis * nl) * (1.0 + f0L * (1.0 / ess - 1.0));
-        const float3 W = RtReflDfgWeight(f0L, pr, nv);
-        kd = 1.0 - max(W.r, max(W.g, W.b));
-    }
-    return (albedoL * kd * nl + spec) * E;
-}
-
 // Result of the re-shade for one pixel (the composite's cIn after its light-shadow deficit).
 struct RtSunPbrOut { float3 c; float3 trans; };
 
@@ -129,24 +118,34 @@ RtSunPbrOut RtSunRelight(uint2 px, float3 c, float4 gb0, float4 gb1, float stenc
     const float3 V = normalize(gCameraPos.xyz - wpos);
     const float nl = dot(n, L);
     const bool character = stencil >= 0.25;
-    // ---- sun re-shade: only lit, sun-facing pixels move (mask 0 or N.L <= 0: B_game = B_pbr = 0, the colour stays bit-identical)
+    // ---- sun re-shade: only lit, sun-facing pixels move (mask 0 or N.L <= 0: B_game = 0, the colour stays bit-identical)
     if (s > 0.0 && mask > 0.0 && nl > 0.0)
     {
         const float atten = mask * RtSunPbrCookie(wpos);
         if (atten > 0.0)
         {
-            const float3 albG = RtLinearToSrgb(gb0.rgb), f0G = RtLinearToSrgb(saturate(gb1.rgb));
-            const float3 bg = RtSunGameTerm(albG, f0G, saturate(gb1.a), n, V, L, atten * RtSunPbrLightG());
-            float3 albL = gb0.rgb;
-            if (RtExt(RT_EXT_SUNPBR_FD) && gb0.a >= kMatOne)                 // p0: divide the median baked view rim out
+            const float3 albG = RtLinearToSrgb(gb0.rgb), f0G = RtLinearToSrgb(saturate(gb1.rgb)), lg = RtSunPbrLightG();
+            const float sm = saturate(gb1.a);
+            const RtSunGame g = RtSunGameParts(albG, f0G, sm, n, V, L, lg);        // atten applied below (both terms scale with it)
+            const uint cls = RtMatClassOf(gb0, gb1, gb2, stencil);
+            float3 dNew = g.d;                                                     // foliage: the game's diffuse
+            if (cls != RT_MATC_TREE && cls != RT_MATC_GRASS)
             {
-                const float om = 1.0 - saturate(dot(n, V));
-                albL = RtLinGammaInv(albG / (1.0 + 0.35 * om * om));      // fd = 1 + 0.7 x 0.5 (1 - N.V)^2
+                float3 y = g.y;
+                if (RtExt(RT_EXT_SUNPBR_FD) && gb0.a >= kMatOne)                 // p0: divide the median baked view rim out
+                {
+                    const float om = 1.0 - saturate(dot(n, V));
+                    y /= 1.0 + 0.35 * om * om;                                     // fd = 1 + 0.7 x 0.5 (1 - N.V)^2
+                }
+                // the facing value's light x N.L in linear light; max: never below the game's roll-off of that value (Unity's
+                // curve is 0 below 0.00083 linear, so very dark pixels could otherwise lose light)
+                dNew = max(RtLinearToGamma(RtLinGammaInv(y) * g.x), y * g.x);
             }
-            const float3 f0L = RtSunPbrF0Floor(saturate(gb1.rgb), RtSunPbrF0(), character);
-            const float3 bp = RtSunPbrTerm(albL, f0L, saturate(gb1.a), n, V, L, atten * max(gSunColor.rgb, 0.0));
-            const float3 cl = RtLinearToGamma(RtLinGammaInv(max(c - bg, 0.0)) + bp);
-            o.c = c + s * (cl - c);
+            float3 spNew = g.sp;
+            const float3 f0L = saturate(gb1.rgb), f0F = RtSunPbrF0Floor(f0L, RtSunPbrF0(), character);
+            if (any(f0F != f0L))                                                   // the sheen floor: the game's lobe with F0'
+                spNew = RtSunGameParts(albG, RtLinearToSrgb(f0F), sm, n, V, L, lg).sp;
+            o.c = c + (s * atten) * (dNew + spNew - g.d - g.sp);
         }
     }
     // ---- foliage transmission: foliage seen from its shadow side

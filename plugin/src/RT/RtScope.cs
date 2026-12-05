@@ -235,8 +235,17 @@ namespace ToastRT
         private static bool Thermal(Camera cam)
         {
             if (!ReferenceEquals(cam, _thermalCam)) { _thermalCam = cam; _thermal = cam.GetComponent<ThermalVision>(); }
-            return _thermal != null && _thermal.On;
+            return ThermalOn(_thermal);
         }
+
+        /// <summary>A camera's thermal view is on only when its ThermalVision component is active and enabled AND On. The game turns
+        /// the optic camera's component off for a normal scope (OpticComponentUpdater: thermalVision.enabled = the scope's flag, On
+        /// written only while enabled), so after a thermal scope, or by default, a normal scope keeps a disabled component with
+        /// On == true (1.5.2 fix: regular scopes were taken for thermal ones). Used for the optic and the FPS camera.</summary>
+        internal static bool ThermalOn(ThermalVision tv) => tv != null && ThermalOnPure(tv.isActiveAndEnabled, tv.On);
+
+        /// <summary>Pure (offline test): see ThermalOn(ThermalVision).</summary>
+        internal static bool ThermalOnPure(bool activeAndEnabled, bool on) => activeAndEnabled && on;
 
         /// <summary>RT_FF_* this frame wants (lamps / indoor known only per frame: false when called for the prepared contexts).</summary>
         internal static uint WantFlags(bool lamps, bool indoor) => ViewFlags(RtConfig.FrameFlags(), (int)ModeNow, lamps, indoor);

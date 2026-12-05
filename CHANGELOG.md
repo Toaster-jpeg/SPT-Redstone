@@ -1,6 +1,38 @@
 # Changelog
 
-## 1.5.0 - 2026-12-xx
+## 1.5.2 - 2026-12-05
+
+For SPT 4.1.6 (Escape from Tarkov 0.16.9.5) on AMD Radeon RX 9060 XT 16 GB, RX 9070 and RX 9070 XT.
+
+**Updating from 1.5.0 or 1.5.1:** close the game and extract the new zip into your SPT folder, overwriting the old files. Your settings file is kept.
+
+### Fixes
+
+- **Real sun shading is back on by default:** sunlit trees and grass now match the game, and rounded objects get softer light. If 1.5.1 had switched it off in your settings file, it is switched back on once at the first start of 1.5.2. If you had turned it off yourself, it stays off. It is under F12 > "Show advanced" > "RT: 10. Camera and light".
+- **No more bright halos around rocks or flickering tree shadows:** "Ray-traced shadow edges" is now off by default. It could draw bright halos or strips where the game's shadow comes from trees, bushes or glass. Your settings file is switched to off once at the first start of 1.5.2; if you turn it on again, it stays on (F12 > "Show advanced" > "RT: 3. Sun").
+- **Scopes:** regular scopes are no longer mistaken for thermal scopes: ray tracing in the scope and the picture around it stay correct while aiming.
+- **Faster bounce light in forests:** Customs' forests (and other maps with many see-through shadow meshes) cost less frame time.
+
+## 1.5.1 - 2026-12-05
+
+1.5.1 was not released on its own: its fixes come with 1.5.2, and its change to "Sun detail: real sun shading" (below) is undone there.
+
+For SPT 4.1.6 (Escape from Tarkov 0.16.9.5) on AMD Radeon RX 9060 XT 16 GB, RX 9070 and RX 9070 XT.
+
+**Updating from 1.5.0:** close the game and extract the new zip into your SPT folder, overwriting the old files. Your settings file is kept.
+
+### Fixes
+
+- **Sun shadow strength:** the slider now blends smoothly over its whole range. Before, the shade jumped brighter between 49 % and 50 %.
+- **Glass-block windows:** the light patches that glass-block windows throw onto floors and walls are no longer cut into straight strips.
+- **Dry ground:** no more blue or white blotches on dry roads and smooth stains in sunny weather. Puddles in the rain keep their reflections.
+- **Trees:** less flicker on leaves in sunlight.
+
+### Changed
+
+- **"Sun detail: real sun shading" is off by default for now.** It makes sunlit leaves and ground darker than they should be, and the cause is not fixed yet. Your settings file is switched to off once at the first start of 1.5.1 if it still had the old default (on). If you turn it on again afterwards, it stays on. It is under F12 > "Show advanced" > "RT: 10. Camera and light".
+
+## 1.5.0 - 2026-12-05
 
 For SPT 4.1.6 (Escape from Tarkov 0.16.9.5) on AMD Radeon RX 9060 XT 16 GB, RX 9070 and RX 9070 XT.
 

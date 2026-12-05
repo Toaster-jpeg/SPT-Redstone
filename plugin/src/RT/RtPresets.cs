@@ -123,6 +123,8 @@ namespace ToastRT
                 "(a raid still starts without it if too little memory is free). Not supported. Applies from the next raid."));
             AoHbaoDefaultMove(c);
             DefaultsOn14(c);   // before the preset start-up below: "Tracers as light" is a preset row
+            Defaults152(c);    // before DefaultsOff151: it reads whether the 1.5.1 switch had run in a 1.5.1 build
+            DefaultsOff151(c);
 
             _order = 870;
             // objects whose finest model has more than N triangles use their next simpler model (structures over 20 m keep the finest);
@@ -244,6 +246,77 @@ namespace ToastRT
                     Log("[preset] 1.4 settings at their old default (off) switched to the new default (once): " + string.Join(", ", moved.ToArray()));
             }
             catch (Exception e) { Log("[preset] 1.4 default switch skipped: " + e.Message); }
+        }
+
+        /// <summary>Marker key (internal, written by the mod) of the one-time switch of "Sun detail: real sun shading" to its new
+        /// default off (1.5.1).</summary>
+        internal const string DefaultsOff151Key = "1.5.1 settings: new defaults applied (automatic)";
+
+        /// <summary>Once per settings file (1.5.1): "Sun detail: real sun shading" still at the 1.5.0 default (on) gets the new
+        /// default (off; it darkens sunlit foliage and ground). A file where the player had turned it off keeps off. The marker
+        /// records that this ran, so turning it on afterwards sticks. A new file has the new default already.
+        /// Since 1.5.2 the default is on again, so this only writes its marker (the move needs a default of off).</summary>
+        private static void DefaultsOff151(ConfigFile c)
+        {
+            try
+            {
+                ConfigEntry<bool> done = Marker151(c);
+                if (done.Value) return;
+                bool save = c.SaveOnConfigSet;
+                c.SaveOnConfigSet = false;
+                bool moved = false;
+                try
+                {
+                    ConfigEntry<bool> e = RtSunPbr.Linear;   // the entry and its old (1.5.0) default true
+                    if (e != null && e.Value && !(bool)e.DefaultValue) { e.Value = false; moved = true; }
+                    done.Value = true;
+                }
+                finally { c.SaveOnConfigSet = save; }
+                try { c.Save(); } catch (Exception) { }
+                if (moved)
+                    Log("[preset] 'Sun detail: real sun shading' was at the 1.5.0 default (on): set to the new default (off) (once)");
+            }
+            catch (Exception e) { Log("[preset] 1.5.1 default switch skipped: " + e.Message); }
+        }
+
+        private static ConfigEntry<bool> Marker151(ConfigFile c) => c.Bind(RtConfig.S5, DefaultsOff151Key, false, D(
+            "Written by the mod: \"Sun detail: real sun shading\" was switched to its new default (off) once. Do not change."));
+
+        /// <summary>Marker key (internal, written by the mod) of the one-time 1.5.2 default switch: "Ray-traced shadow edges" off,
+        /// "Sun detail: real sun shading" back on where the 1.5.1 switch had turned it off.</summary>
+        internal const string Defaults152Key = "1.5.2 settings: new defaults applied (automatic)";
+
+        /// <summary>Once per settings file (1.5.2):
+        /// - "Ray-traced shadow edges" saved on (the 1.5.0 / 1.5.1 default) gets the new default off (bright halos and strips where the
+        ///   game's shadow comes from trees, bushes or glass; tree shadow flicker).
+        /// - "Sun detail: real sun shading" is fixed and on by default again: a file where the 1.5.1 switch ran (its marker is set)
+        ///   and the value is still off gets on. A 1.5.0 file (no 1.5.1 marker) keeps its value: off there is the player's choice.
+        /// The marker records that this ran, so the player's later choice sticks. A new file has the new defaults already.</summary>
+        private static void Defaults152(ConfigFile c)
+        {
+            try
+            {
+                ConfigEntry<bool> done = c.Bind(RtConfig.S5, Defaults152Key, false, D(
+                    "Written by the mod: \"Ray-traced shadow edges\" was switched off and \"Sun detail: real sun shading\" back on once. Do not change."));
+                if (done.Value) return;
+                bool save = c.SaveOnConfigSet;
+                c.SaveOnConfigSet = false;
+                var moved = new List<string>();
+                try
+                {
+                    ConfigEntry<bool> edges = RtSunLook.EdgesLead;   // old default true, new default false
+                    if (edges != null && edges.Value && !(bool)edges.DefaultValue) { edges.Value = false; moved.Add("'Ray-traced shadow edges' off"); }
+                    ConfigEntry<bool> lin = RtSunPbr.Linear;         // 1.5.1 default false, new default true
+                    bool switched151 = Marker151(c).Value;   // read before DefaultsOff151 writes it for 1.5.0 / new files
+                    if (lin != null && !lin.Value && (bool)lin.DefaultValue && switched151) { lin.Value = true; moved.Add("'Sun detail: real sun shading' on"); }
+                    done.Value = true;
+                }
+                finally { c.SaveOnConfigSet = save; }
+                try { c.Save(); } catch (Exception) { }
+                if (moved.Count > 0)
+                    Log("[preset] 1.5.2 default switch (once): " + string.Join(", ", moved.ToArray()));
+            }
+            catch (Exception e) { Log("[preset] 1.5.2 default switch skipped: " + e.Message); }
         }
 
         private static bool SavedInFile(ConfigFile c)
