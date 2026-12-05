@@ -1,4 +1,4 @@
-SPT-Redstone 1.5.3
+SPT-Redstone 1.5.4
 ==================
 A client mod for SPT 4.1.6 (Escape from Tarkov 0.16.9.5) on AMD Radeon RX 9000 cards:
   - Ray-traced lighting: indirect light, ambient occlusion, sun shadows, reflections,

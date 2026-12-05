@@ -9,10 +9,16 @@
 // only when the RenderTexture changes), the _ReflectionIntensity the game's pass used this frame (from its
 // MaterialPropertyBlock), the intensity used for the traced reflection (1 when the player has SSR on, as the game then does),
 // and the global _ReflectionBottomShade.
-// "Replace game SSR" (default on): while RT reflections draw, PPv2 SSR is switched off in the camera's profile (it would add a
-// second, screen-space reflection on top); the player's own SSR setting is remembered (CameraManager.SetSSR postfix) and
-// restored when RT reflections stop. The game then uses its no-SSR intensity in its own pass, which the native side subtracts
-// exactly; the traced reflection keeps the intensity of the player's setting.
+// "Replace game SSR" (default on; 1.5.3): while ray tracing is on (the RT module up with ray-traced reflections on), the game's
+// SSR is blocked at its source: a CameraManager.SetSSR prefix hands the game "Off", so the game itself switches PPv2 SSR off in
+// the FPS camera's volume AND the optic camera's own volume (OpticCameraManager.SetSSR) and sets its "SSRenabled" global to 0.
+// The SSR row in Settings > Graphics is greyed out (GraphicsSettingsTab.Show postfix); the player's saved SSR value is never
+// written and applies again when the block ends (re-applied once through CameraManager.SetSSR, only on a change).
+// Before 1.5.3 only the FPS camera's profile was switched off every frame: while aiming, the optic camera's volume (its own
+// profile, SSR at the player's setting) put PPv2 SSR back on top of the ray-traced reflections and the main view went darker
+// outside the scope (capture 2026-12-05: our composite unchanged, the frame darker only after it; game SSR off fixed it).
+// The game then uses its no-SSR intensity in its own pass, which the native side subtracts exactly; the traced reflection uses
+// intensity 1 (the game's SSR-on value, the tested look), whatever the blocked setting says.
 // Specular occlusion ("Specular occlusion", default on at every preset: no measurable cost): where the game's
 // reflection stays (rough surfaces, or all of it with ray-traced reflections off) the native composite darkens it where the
 // sky cannot be seen, from the ray-traced bounce light and corner shading (shaders/Refl.hlsli RtSpecOcc). It needs the same
@@ -69,8 +75,9 @@ namespace ToastRT
             RayLength = c.Bind(S9, "Reflection ray length (m)", 200f, D(
                 "How far reflections reach; anything further reflects the sky.", new AcceptableValueRange<float>(10f, 1000f)));
             ReplaceSsr = c.Bind(S9, "Replace game SSR", true, D(
-                "Turns the game's own SSR reflections off while ray-traced reflections are on (both together look too bright). " +
-                "Your SSR setting comes back when they are off. Leave on."));
+                "Ray-traced reflections replace the game's SSR: while ray tracing is on, SSR is off and its row in Settings > Graphics " +
+                "is greyed out (with SSR on top, the picture around a scope went dark while aiming). Your SSR setting is kept and " +
+                "applies again when ray tracing is off. Leave on."));
             // a preset row (on at every preset); the strength is a look setting (no preset row)
             SpecOcc = c.Bind(S9, "Specular occlusion", true, D(
                 "Removes the game's sky reflection where the sky can't be seen: under tables and overhangs, in corners, covered spots " +
@@ -123,18 +130,18 @@ namespace ToastRT
             {
                 bool rays = Wanted && (RtFrame.Ctx & RtNative.FfRefl) != 0, so = SpecOccWanted;
                 if (RtCalibMaps.Current.NoReflections) rays = so = false;   // no game cubemap to subtract in the hideout (no record = off)
-                if (!rays && !so) { SsrTick(false); return; }
+                ApplySsrIfChanged();
+                if (!rays && !so) return;
                 AmbientLight amb = FindAmbient();
                 IntPtr cube = CubePtr(amb);
                 MaterialPropertyBlock block = Block(amb);
                 if (cube == IntPtr.Zero || block == null)
                 {
                     if (!_missLogged) { _missLogged = true; RtModule.Log("[refl] no game reflection cubemap / ambient block yet (" + (amb == null ? "no AmbientLight" : cube == IntPtr.Zero ? "CubeRT not created" : "no _screenAmbientBlock") + "): reflections wait"); }
-                    SsrTick(false);
                     return;
                 }
                 if (IdIntensity < 0) { IdIntensity = Shader.PropertyToID("_ReflectionIntensity"); IdBottom = Shader.PropertyToID("_ReflectionBottomShade"); }
-                bool userSsr = SsrTick(rays);   // only our rays replace the game's SSR
+                bool userSsr = SsrBlocked() || PlayerSsr();   // blocked: the traced reflection keeps the SSR-on intensity (1)
                 float gameI = block.GetFloat(IdIntensity);
                 float rain = RainNow();         // RAIN: 0 dry .. 1 full rain
                 _p.structSize = 64;
@@ -187,7 +194,7 @@ namespace ToastRT
         /// <summary>Raid end / module off: forget the game objects (the next raid's AmbientLight has its own cube) and give SSR back.</summary>
         internal static void Reset()
         {
-            SsrTick(false);
+            ApplySsrIfChanged();   // a fault / RT off ends the block (only when the state changes)
             _amb = null; _cube = null; _cubePtr = IntPtr.Zero; _missLogged = false; _okLogged = false;
             _lastGameI = _lastOurI = _lastFade = -1f; _lastWord = 0u; _rippleGate = 0f;
         }
@@ -269,15 +276,63 @@ namespace ToastRT
         private static string UnderRainWord() { if (_rainFailed) return "-"; try { return RainController.IsCameraUnderRain ? "yes" : "no"; } catch (Exception) { return "-"; } }
         // ------------------------------------------------------------------ end RAIN
 
-        // ------------------------------------------------------------------ the game's SSR
-        private static bool _suppressing, _userSsr, _userKnown;
-        private static ScreenSpaceReflections _ssr;
+        // ------------------------------------------------------------------ the game's SSR (blocked while ray tracing is on)
+        private static int _ssrApplied = -1;   // the block state the game's SetSSR last ran with: -1 unknown, 0 open, 1 blocked
+        private static bool _menuLogged;
 
-        /// CameraManager.SetSSR postfix: the player's choice (also while we suppress it).
-        private static void SetSsrPostfix(ESSRMode ssrMode)
+        /// SSR is blocked while the RT module is up, "Replace game SSR" is on and ray-traced reflections are on (session settings,
+        /// not per frame). A fault / native fatal (RtModule.Up false) ends it.
+        internal static bool SsrBlocked() => RtModule.Up && RtFrame.B(ReplaceSsr, true) && Wanted;
+
+        /// The player's saved SSR choice (Settings > Graphics), never written by the mod.
+        private static bool PlayerSsr()
         {
-            _userSsr = ssrMode > ESSRMode.Off; _userKnown = true;
-            if (_suppressing && _ssr != null) _ssr.enabled.value = false;   // keep SSR off; the choice is applied when suppression stops
+            try { var sm = Comfort.Common.Singleton<EFT.Settings.SettingsManager>.Instance; return sm != null && sm.Graphics.Settings.SSR.Value > ESSRMode.Off; }
+            catch (Exception) { return false; }
+        }
+
+        /// CameraManager.SetSSR prefix: while blocked the game is handed "Off" (it then switches SSR off in the FPS and the optic
+        /// camera's volumes and sets SSRenabled = 0 itself). The saved setting is not touched.
+        private static void SetSsrPrefix(ref ESSRMode ssrMode)
+        {
+            try
+            {
+                bool blocked = SsrBlocked();
+                _ssrApplied = blocked ? 1 : 0;
+                if (blocked) ssrMode = ESSRMode.Off;
+            }
+            catch (Exception) { }
+        }
+
+        /// Settings > Graphics: the SSR row is greyed out while blocked (GraphicsSettingsTab.Show postfix).
+        private static void GraphicsShowPostfix(EFT.UI.Settings.GraphicsSettingsTab __instance)
+        {
+            try
+            {
+                if (__instance == null || __instance._screenSpaceReflections == null) return;
+                bool blocked = SsrBlocked();
+                __instance._screenSpaceReflections.Interactable = !blocked;
+                if (blocked && !_menuLogged) { _menuLogged = true; RtModule.Log("[refl] Settings > Graphics: SSR greyed out (ray-traced reflections replace it while ray tracing is on)"); }
+            }
+            catch (Exception) { }
+        }
+
+        /// Re-runs the game's own SetSSR with the saved setting once when the block state changes (RT up / off, a setting change);
+        /// nothing on a steady frame. Before the FPS camera exists the game applies it itself when it creates the camera.
+        internal static void ApplySsrIfChanged()
+        {
+            try
+            {
+                int now = SsrBlocked() ? 1 : 0;
+                if (now == _ssrApplied || !CameraManager.Exist || CameraManager.Instance.Camera == null) return;
+                var sm = Comfort.Common.Singleton<EFT.Settings.SettingsManager>.Instance;
+                if (sm == null) return;
+                ESSRMode saved = sm.Graphics.Settings.SSR.Value;
+                CameraManager.Instance.SetSSR(saved);   // the prefix sets _ssrApplied
+                RtModule.Log(now == 1 ? "[refl] game SSR blocked while ray tracing is on (saved setting " + saved + " kept)"
+                                      : "[refl] game SSR back to the saved setting (" + saved + ")");
+            }
+            catch (Exception e) { RtModule.Log("[refl] SSR re-apply failed: " + e.Message); }
         }
 
         internal static void Install(Harmony h, Action<string> warn)
@@ -286,48 +341,16 @@ namespace ToastRT
             {
                 var m = AccessTools.DeclaredMethod(typeof(CameraManager), nameof(CameraManager.SetSSR), new[] { typeof(ESSRMode) });
                 if (m == null) throw new MissingMethodException("CameraManager.SetSSR(ESSRMode)");
-                h.Patch(m, postfix: new HarmonyMethod(typeof(RtReflections), nameof(SetSsrPostfix)));
+                h.Patch(m, prefix: new HarmonyMethod(typeof(RtReflections), nameof(SetSsrPrefix)));
             }
-            catch (Exception e) { warn("[refl] CameraManager.SetSSR postfix not installed (" + e.Message + "): 'Replace game SSR' only switches SSR off, a change of the setting during a raid is not seen"); }
-        }
-
-        /// want = RT reflections draw this frame. Returns the player's SSR choice (true = on).
-        private static bool SsrTick(bool want)
-        {
-            want = want && RtFrame.B(ReplaceSsr, true);
-            if (!want && !_suppressing) return _userKnown ? _userSsr : SsrNow();
-            ScreenSpaceReflections s = FindSsr();
-            if (s == null) return false;
-            if (want && !_suppressing)
-            {
-                if (!_userKnown) { _userSsr = s.enabled.value; _userKnown = true; }
-                _suppressing = true;
-                s.enabled.value = false;
-                RtModule.Log("[refl] game SSR switched off while RT reflections draw (player's setting: " + (_userSsr ? "on" : "off") + ")");
-            }
-            else if (!want && _suppressing)
-            {
-                _suppressing = false;
-                s.enabled.value = _userSsr;
-                RtModule.Log("[refl] game SSR back to the player's setting (" + (_userSsr ? "on" : "off") + ")");
-            }
-            else if (want && s.enabled.value) s.enabled.value = false;   // something else switched it on again
-            return _userSsr;
-        }
-
-        private static bool SsrNow() { ScreenSpaceReflections s = FindSsr(); return s != null && s.enabled.value; }
-
-        private static ScreenSpaceReflections FindSsr()
-        {
-            if (_ssr != null) return _ssr;
+            catch (Exception e) { warn("[refl] CameraManager.SetSSR prefix not installed (" + e.Message + "): the game's SSR is not blocked while ray tracing is on"); }
             try
             {
-                if (!CameraManager.Exist) return null;
-                PostProcessVolume v = CameraManager.Instance._postProcessVolume;
-                if (v != null && v.profile != null && v.profile.TryGetSettings(out ScreenSpaceReflections s)) _ssr = s;
+                var s = AccessTools.Method(typeof(EFT.UI.Settings.GraphicsSettingsTab), "Show", new[] { typeof(EFT.Settings.Graphics.GraphicsSettingsGroup), typeof(bool) });
+                if (s == null) throw new MissingMethodException("GraphicsSettingsTab.Show");
+                h.Patch(s, postfix: new HarmonyMethod(typeof(RtReflections), nameof(GraphicsShowPostfix)));
             }
-            catch (Exception) { }
-            return _ssr;
+            catch (Exception e) { warn("[refl] GraphicsSettingsTab.Show postfix not installed (" + e.Message + "): the SSR row is not greyed out"); }
         }
     }
 }

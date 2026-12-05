@@ -84,7 +84,7 @@ namespace ToastRT
             PrismFix.Install(_harmony, w => L.LogWarning(w)); WeatherLook.Install(_harmony, w => L.LogWarning(w));   // Prism exposure fixes, weather look (never throw)
             RtLamps.Install(_harmony, w => L.LogWarning(w));   // light switch / lever postfixes (lamps follow switches without delay)
             RtScene.InstallReadTrigger(_harmony, w => L.LogWarning(w));   // AmbientLight.RuntimeOptimizePrepare postfix (map loaded: the scene read starts)
-            RtReflections.Install(_harmony, w => L.LogWarning(w));   // CameraManager.SetSSR postfix (the player's SSR choice)
+            RtReflections.Install(_harmony, w => L.LogWarning(w));   // 1.5.3: CameraManager.SetSSR prefix (SSR blocked while RT is on) + the greyed-out SSR row
             RtSsao.Install(_harmony, w => L.LogWarning(w));          // 1.5.3: CameraManager.SetSSAO postfix (the player's SSAO choice)
             RtGlass.Install(_harmony, w => L.LogWarning(w));         // WindowBreaker.Break postfix (broken panes leave the scene)
             RtHideout.Install(_harmony, w => L.LogWarning(w));       // hideout level / lighting / garbage / hide-show / customization hooks

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.4 - 2026-12-05
+
+For SPT 4.1.6 (Escape from Tarkov 0.16.9.5) on every AMD Radeon RX 9000 series card (RDNA 4).
+
+**Updating from 1.5.3:** close the game and extract the new zip into your SPT folder, overwriting the old files. Your settings file is kept.
+
+### Fixes
+
+- **Scopes: the world around the scope no longer goes dark while aiming.** The scope camera has its own copy of the game's screen-space reflections (SSR), and it stayed on, at your SSR setting, while ray tracing was on. When aiming, it was applied on top of the ray-traced reflections and darkened everything outside the scope, wet ground most of all.
+- **The game's SSR is now off while ray tracing is on, and greyed out in Settings > Graphics.** Ray-traced reflections replace it. Your SSR setting is kept and applies again when ray tracing is off. "Replace game SSR" (on by default) controls this.
+
 ## 1.5.3 - 2026-12-05
 
 For SPT 4.1.6 (Escape from Tarkov 0.16.9.5) on every AMD Radeon RX 9000 series card (RDNA 4): RX 9060 XT 8 GB and 16 GB, RX 9060, RX 9070 GRE, RX 9070, RX 9070 XT, and the Radeon AI PRO R9700.

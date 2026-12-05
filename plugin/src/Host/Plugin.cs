@@ -26,9 +26,9 @@ namespace Redstone
     [BepInDependency(Prereq.OldToastGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "spt.redstone", Name = "SPT-Redstone", Version = "1.5.3";
+        public const string Guid = "spt.redstone", Name = "SPT-Redstone", Version = "1.5.4";
         /// The version as shown to players (overlay header, log banner, capture.json).
-        public const string DisplayVersion = Version;   // 1.5.3 = 1.5.2 + GPU2 (every RX 9000 card, per-card baseline) + RAINSTAB; 1.5.2 = 1.5.1 + SUNSHADE + BUSHSUN + batch 19 (shadow edges off, real sun shading on, scope thermal fix); BepInPlugin keeps the plain version
+        public const string DisplayVersion = Version;   // 1.5.4 = 1.5.3 + game SSR blocked while RT is on (scope darkening fix); 1.5.3 = 1.5.2 + GPU2 (every RX 9000 card, per-card baseline) + RAINSTAB; 1.5.2 = 1.5.1 + SUNSHADE + BUSHSUN + batch 19 (shadow edges off, real sun shading on, scope thermal fix); BepInPlugin keeps the plain version
 
         internal static ConfigFile SharedConfig;
         internal static ManualLogSource Log;
